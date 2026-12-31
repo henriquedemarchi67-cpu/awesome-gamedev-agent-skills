@@ -387,26 +387,51 @@ for _, id in Config.TruckOrder do buildTruck(id) end
 fs.writeFile("assets/World.rbxm", roblox.serializeModel({ world }))
 fs.writeFile("assets/Trucks.rbxm", roblox.serializeModel({ trucks }))
 
--- Prévia opcional para um visualizador externo
-local out = require("@lune/process").args[1]
-if out then
-	local function dump(root)
-		local list = {}
-		for _, p in root:GetDescendants() do
-			if p:IsA("BasePart") and p.Transparency < 1 then
-				table.insert(list, {
-					w = p.ClassName == "WedgePart", s = p.ClassName == "Part" and p.Shape.Name or "Block",
-					size = { p.Size.X, p.Size.Y, p.Size.Z }, cf = { p.CFrame:GetComponents() },
-					c = p.Color:ToHex(), t = p.Transparency, n = p.Name,
-				})
-			end
-		end
-		return list
-	end
-	local all = { world = dump(world), trucks = {} }
-	for _, t in trucks:GetChildren() do all.trucks[t.Name] = dump(t) end
-	fs.writeFile(out, serde.encode("json", all))
+-- Dados da versão de navegador (web/), tirados das mesmas peças
+local function round(x) return math.round(x * 1000) / 1000 end
+local function record(p, group)
+	local m = {}
+	for i, x in { p.CFrame:GetComponents() } do m[i] = round(x) end
+	local gui = p:FindFirstChildOfClass("SurfaceGui")
+	return serde.encode("json", {
+		k = if p.ClassName == "WedgePart" then "Wedge" elseif p.ClassName == "Part" then p.Shape.Name else "Block",
+		n = p.Name, s = { round(p.Size.X), round(p.Size.Y), round(p.Size.Z) }, m = m, c = string.gsub(p.Color:ToHex(), "#", "") .. "",
+		a = if p.Transparency > 0 then round(1 - p.Transparency) else nil, h = if p.CanCollide then 1 else nil, g = group,
+		t = if gui then gui:FindFirstChildOfClass("TextLabel").Text else nil,
+	})
 end
+local function export(path, root, groupOf)
+	local lines = {}
+	for _, p in root:GetDescendants() do
+		if p:IsA("BasePart") then table.insert(lines, record(p, groupOf(p))) end
+	end
+	fs.writeFile(path, "[\n" .. table.concat(lines, ",\n") .. "\n]\n")
+end
+local groups = {}
+for i, m in cars:GetChildren() do groups[m] = "car" .. i end
+for i, m in crowd:GetChildren() do groups[m] = "fan" .. i end
+export("web/world.json", world, function(p) return groups[p.Parent] end)
+export("web/trucks.json", trucks, function(p)
+	local truck = p:FindFirstAncestorOfClass("Folder") and p
+	while truck.Parent ~= trucks do truck = truck.Parent end
+	local wheel = nil
+	if p.Parent.Name == "Rodas" then
+		-- Peças da roda: grupo pela roda mais próxima
+		for i, hub in Physics.Hubs do
+			if (p.CFrame.Position - v(hub.X, hub.Y - 1.4, hub.Z)).Magnitude < 4.5 then wheel = i end
+		end
+	end
+	return truck.Name .. (if wheel then ":" .. wheel else "")
+end)
+local cfg = { order = Config.TruckOrder, trucks = {}, race = Config.Race, challenges = Config.Challenges, medals = Config.MedalNames,
+	medalRewards = Config.MedalRewards, crushCoins = Config.CrushCoins, gravity = Config.Gravity, laneZ = Config.LaneZ, jumpStart = Config.JumpStartX,
+	jumpLip = Config.JumpLipX, jumpHeight = Config.JumpHeight, stuntZ = Config.StuntCenter.Z, trackWidth = Config.TrackWidth,
+	length = Course.length, gates = Course.checkpointDistance, samples = {} }
+for id, t in Config.Trucks do
+	cfg.trucks[id] = { label = t.label, price = t.price, speed = t.speed, accel = t.accel, grip = t.grip, color = "#" .. string.gsub(t.color:ToHex(), "#", "") }
+end
+for i, p in Course.samples do cfg.samples[i] = { round(p.X), round(p.Z) } end
+fs.writeFile("web/config.json", serde.encode("json", cfg, true))
 local count = 0
 for _, p in world:GetDescendants() do if p:IsA("BasePart") then count += 1 end end
 print("Peças no mundo:", count, "| comprimento da pista:", math.floor(Course.length))

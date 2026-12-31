@@ -26,6 +26,12 @@ O estilo é inspirado em jogos como o Totally Accurate Battle Simulator; os mode
 Moedas compram três caminhões na garagem. Para salvar o progresso, publique o jogo; no Studio, ligue
 também *Enable Studio Access to API Services* em um jogo de teste.
 
+## Versão de navegador
+
+`web/` tem o mesmo mapa, os mesmos caminhões e a mesma física em three.js, para testar ideias rápido.
+`build_assets` gera os dados dela. Ao mudar `src/shared/TruckPhysics.luau`, mude também `web/physics.js`
+e confira com `node tools/test_web.cjs <caminho do three.cjs>`.
+
 ## Mudar o jogo
 
 `src/shared/Config.luau` reúne velocidade, preços, metas, prêmios, sons e o traçado da pista. O som do
