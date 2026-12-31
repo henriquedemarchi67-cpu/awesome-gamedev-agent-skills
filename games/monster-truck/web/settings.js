@@ -10,7 +10,7 @@ const Settings = {
   },
   race: { laps: 2, grid: 4, timeout: 240, rewards: [200, 130, 80, 50], names: ['Bigorna', 'Pé de Chumbo', 'Dona Marreta'] },
   challenges: {
-    crush: { label: 'Esmaga-carros', seconds: 60, unit: 'pontos', goals: [10, 20, 35], hint: 'Eles vêm até você. Passe por cima!' },
+    crush: { label: 'Esmaga-carros', seconds: 60, unit: 'pontos', goals: [12, 25, 45], hint: 'Eles vêm até você. Passe por cima!' },
     jump: { label: 'Salto longo', seconds: 40, unit: 'm', goals: [45, 65, 85], hint: 'Pé embaixo! Guarde o turbo para a rampa.' },
     stunt: { label: 'Treino de manobras', seconds: 0, unit: 'pontos', goals: [], hint: 'Sem tempo e sem pressa. No ar: ré dá mortal, os lados giram.' },
   },

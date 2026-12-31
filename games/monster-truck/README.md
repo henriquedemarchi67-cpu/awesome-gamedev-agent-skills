@@ -29,7 +29,7 @@ também *Enable Studio Access to API Services* em um jogo de teste.
 ## Versão de navegador
 
 `web/` está à frente da versão do Roblox: é onde as ideias são testadas antes. Pistas em relevo de verdade,
-rodas que encostam em chão e muro, carros que vêm até você e explodem, e visual facetado. O Roblox ainda
+colisão entre rodas, muros, árvores, placas, carros e caminhões, carros que vêm até você e explodem, e visual facetado. O Roblox ainda
 usa o mapa, a física e as regras antigas; a adaptação vem depois que esta versão for aprovada.
 
 | Arquivo | O que tem |
@@ -38,6 +38,7 @@ usa o mapa, a física e as regras antigas; a adaptação vem depois que esta ver
 | `terrain.js` | relevo, muros e traçado dos quatro lugares |
 | `physics.js` | suspensão, pneus, batidas e piloto dos robôs |
 | `models.js`, `scenery.js` | modelos, estádio, torcida, céu e luz |
+| `fx.js` | barro, marcas de pneu, poças, luz, desfoque e cor, em três níveis |
 | `game.js` | modos, carros, efeitos, câmera e telas |
 
 Confira com `node tools/test_web.cjs <caminho do three.cjs>`. Para abrir, sirva a pasta `web/` por HTTP.

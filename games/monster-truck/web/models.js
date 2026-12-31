@@ -133,6 +133,15 @@ const Models = (() => {
     return k.done();
   }
 
+  // Placas e bandeirinhas da pista: soltas, para voar numa batida. A base fica em y = 0.
+  function prop(kind) {
+    if (kind === 'wreck') return car('comum', '#b5735a', true);
+    const k = new Kit();
+    if (kind === 'flagA' || kind === 'flagB') { bar(k, [0, -2, 0], [0, 11, 0], 0.5, '#f3ead6', 8); k.add(ball(0.9, 1), '#f3ead6', [0, 11.3, 0]); const c = kind === 'flagA' ? '#ffc83d' : '#d8344a'; k.add(plate([[0, 10.5], [0, 5.5], [6.5, 8]]), c, [0, 0, -0.06]); return k.done(); }
+    k.add(box(12, 6.4, 0.5), INK, [0, 5.4, 0]); k.add(box(11.2, 5.6, 0.6), '#ffc83d', [0, 5.4, 0]); const s = kind === 'right' ? 1 : -1;
+    for (const x of [-3, 1]) for (const y of [-1, 1]) k.add(box(3, 0.95, 0.9), INK, [x + s * 0.6, 5.4 + y * 0.95, 0], [0, 0, -s * y * 0.75]);
+    for (const x of [-4, 4]) bar(k, [x, -2, 0], [x, 3, 0], 0.4, '#4a4a63', 6); return k.done();
+  }
   function fan(detail) {
     const k = new Kit(); // branco vira a cor da instância; o rosto fica por cima
     k.add(loft([[0, 0.8, -0.6, 0.6], [1.6, 1, -0.7, 0.7], [2.7, 0.75, -0.5, 0.5]], 'y', 3, detail ? 8 : 5), WHITE);
@@ -150,5 +159,5 @@ const Models = (() => {
   const rock = () => { const g = new THREE.IcosahedronGeometry(1, 1), a = g.attributes.position; for (let i = 0; i < a.count; i++) { const v = V().fromBufferAttribute(a, i), f = 0.85 + 0.25 * Math.abs(Math.sin(v.x * 5 + v.y * 3 + v.z * 7)); a.setXYZ(i, v.x * f, v.y * f * 0.75, v.z * f); } return new Kit().add(g, WHITE, undefined, undefined, undefined, 0.1).done(); };
   const tuft = () => { const k = new Kit(); for (const [x, z, h, r] of [[0, 0, 3, 0.2], [0.9, 0.4, 2.2, -0.35], [-0.8, 0.5, 2.4, 0.45], [0.2, -0.8, 2, -0.1]]) k.add(new THREE.ConeGeometry(0.45, h, 4), '#b4cc6b', [x, h / 2 - 0.2, z], [0, 0, r]); return k.done(); };
 
-  return { Kit, V, box, ball, tube, loft, bar, truck, car, fan, tree, rock, tuft, wheel, rnd, INK, STEEL, LOOK };
+  return { prop, Kit, V, box, ball, tube, loft, bar, truck, car, fan, tree, rock, tuft, wheel, rnd, INK, STEEL, LOOK };
 })();

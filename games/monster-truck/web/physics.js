@@ -126,23 +126,58 @@ const Physics = (() => {
       const c = probe(b, hub, venue, up, fwd, right); b.lengths[i] = Math.max(c.length, 0);
       if (c.length < 0) b.p.addScaledVector(venue.normal(c.x, c.z), Math.min(-c.length, 2) * 0.45);
     });
+    // Postes, árvores e carcaças: a caixa do caminhão contra cilindros
+    for (const o of venue.solids || []) {
+      const dx = o.x - b.p.x, dz = o.z - b.p.z;
+      if (dx * dx + dz * dz > (12 + o.r) ** 2 || b.p.y - 5 > o.y + o.h || b.p.y + 5 < o.y) continue;
+      const c = circle(flat(b, BOX), o.x, o.z, o.r); if (!c) continue;
+      const n = V(c.x, 0, c.z), arm = V(c.px - b.p.x, -0.4, c.pz - b.p.z);
+      b.hit = Math.max(b.hit, collide(b, arm, n, inv, 0.25, 0.03)); b.p.addScaledVector(n, c.depth);
+    }
     b.impact = b.grounded === 0 && grounded > 0 ? Math.max(-falling, 0) : 0;
     b.grounded = grounded; b.speed = speed; b.angle = angle;
   }
 
-  // Dois caminhões se empurram: cada um vale duas esferas, frente e traseira.
-  function bump(a, b) {
-    if (a.p.distanceTo(b.p) > 26) return 0;
-    let hard = 0;
-    for (const za of [-4.5, 4.5]) for (const zb of [-4.5, 4.5]) {
-      const pa = V(0, 0, za).applyQuaternion(a.q).add(a.p), n = V(0, 0, zb).applyQuaternion(b.q).add(b.p).sub(pa), gap = n.length();
-      if (gap > 12 || gap < 0.01) continue;
-      n.divideScalar(gap); n.y *= 0.3;
-      const closing = a.v.clone().sub(b.v).dot(n);
-      a.p.addScaledVector(n, (gap - 12) * 0.15); b.p.addScaledVector(n, (12 - gap) * 0.15);
-      if (closing > 0) { a.v.addScaledVector(n, -closing * 0.6); b.v.addScaledVector(n, closing * 0.6); hard = Math.max(hard, closing); }
+  // ---- colisão entre caixas giradas, vistas de cima
+  const BOX = { w: 6.6, l: 8.4 }; // meia largura e meio comprimento, com as rodas
+  function flat(b, size) { const f = V(0, 0, -1).applyQuaternion(b.q), l = Math.hypot(f.x, f.z); return l < 0.05 ? { x: b.p.x, z: b.p.z, fx: 0, fz: -1, ...size } : { x: b.p.x, z: b.p.z, fx: f.x / l, fz: f.z / l, ...size }; }
+  // Caixa contra círculo: normal que tira a caixa de lá, profundidade e ponto de contato
+  function circle(a, x, z, r) {
+    const dx = x - a.x, dz = z - a.z, u = dx * a.fx + dz * a.fz, v = -dx * a.fz + dz * a.fx, cu = clamp(u, -a.l, a.l), cv = clamp(v, -a.w, a.w);
+    let nu = cu - u, nv = cv - v, d = Math.hypot(nu, nv), depth = r - d;
+    if (d > r) return null;
+    if (d < 1e-4) { const eu = a.l - Math.abs(u), ev = a.w - Math.abs(v); if (eu < ev) { nu = -Math.sign(u) || -1; nv = 0; depth = eu + r; } else { nu = 0; nv = -Math.sign(v) || -1; depth = ev + r; } d = 1; }
+    nu /= d; nv /= d;
+    return { x: nu * a.fx - nv * a.fz, z: nu * a.fz + nv * a.fx, depth, px: a.x + cu * a.fx - cv * a.fz, pz: a.z + cu * a.fz + cv * a.fx };
+  }
+  const corners = o => [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([u, v]) => [o.x + o.fx * o.l * u - o.fz * o.w * v, o.z + o.fz * o.l * u + o.fx * o.w * v]);
+  const inside = (o, [x, z]) => Math.abs((x - o.x) * o.fx + (z - o.z) * o.fz) <= o.l + 0.1 && Math.abs(-(x - o.x) * o.fz + (z - o.z) * o.fx) <= o.w + 0.1;
+  // Caixa contra caixa: normal de a para b, pelo eixo em que menos se cruzam
+  function boxes(a, b) {
+    const dx = b.x - a.x, dz = b.z - a.z; let depth = Infinity, x = 0, z = 0;
+    for (const [ax, az] of [[a.fx, a.fz], [-a.fz, a.fx], [b.fx, b.fz], [-b.fz, b.fx]]) {
+      const reach = o => o.l * Math.abs(o.fx * ax + o.fz * az) + o.w * Math.abs(-o.fz * ax + o.fx * az), d = dx * ax + dz * az, over = reach(a) + reach(b) - Math.abs(d);
+      if (over <= 0) return null;
+      if (over < depth) { depth = over; const s = d < 0 ? -1 : 1; x = ax * s; z = az * s; }
     }
-    return hard;
+    const pts = [...corners(a).filter(p => inside(b, p)), ...corners(b).filter(p => inside(a, p))], n = pts.length;
+    return { x, z, depth, px: n ? pts.reduce((s, p) => s + p[0], 0) / n : a.x + dx / 2, pz: n ? pts.reduce((s, p) => s + p[1], 0) / n : a.z + dz / 2 };
+  }
+  // Dois caminhões: batida com giro, ou um por cima do outro. Devolve a força.
+  function bump(a, b) {
+    const dy = b.p.y - a.p.y; if (Math.abs(dy) > 7.6 || a.p.distanceToSquared(b.p) > 520) return 0;
+    const c = boxes(flat(a, BOX), flat(b, BOX)); if (!c) return 0;
+    if (Math.abs(dy) > 4.4) { // subiu no outro: apoia e escorrega
+      const top = dy > 0 ? b : a, low = dy > 0 ? a : b, s = dy > 0 ? 1 : -1, closing = low.v.y - top.v.y;
+      top.p.y += (7.6 - Math.abs(dy)) * 0.25; if (closing > 0) { top.v.y += closing * 0.75; low.v.y -= closing * 0.25; }
+      top.v.x += c.x * s * 0.5; top.v.z += c.z * s * 0.5; return Math.max(closing, 0);
+    }
+    const n = V(c.x, 0, c.z), ra = V(c.px - a.p.x, 0, c.pz - a.p.z), rb = V(c.px - b.p.x, 0, c.pz - b.p.z), ta = ra.z * n.x - ra.x * n.z, tb = rb.z * n.x - rb.x * n.z;
+    a.p.addScaledVector(n, -c.depth / 2); b.p.addScaledVector(n, c.depth / 2);
+    const closing = a.v.clone().sub(b.v).dot(n) + a.w.y * ta - b.w.y * tb; if (closing <= 0) return 0;
+    const j = closing * 1.25 / (2 / MASS + (ta * ta + tb * tb) / INERTIA.y);
+    a.v.addScaledVector(n, -j / MASS); b.v.addScaledVector(n, j / MASS); a.w.y -= j * ta / INERTIA.y; b.w.y += j * tb / INERTIA.y;
+    return closing;
   }
 
   // Piloto automático: mira à frente e freia conforme a curva.
@@ -158,6 +193,6 @@ const Physics = (() => {
     return { throttle: b.speed > target + 8 ? -0.6 : b.speed > target ? 0 : 1, steer: clamp(angle * 2.4, -1, 1), turbo: skill >= 0.95 && bend < 0.004 && b.speed > 50, locked: false };
   }
 
-  return { HUBS, R, TRAVEL, body, step, bump, bot };
+  return { HUBS, R, TRAVEL, BOX, body, step, bump, bot, flat, circle, boxes };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;

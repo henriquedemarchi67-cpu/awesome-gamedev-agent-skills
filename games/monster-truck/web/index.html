@@ -10,7 +10,6 @@
 html,body{height:100%;margin:0;overflow:hidden}
 body{color-scheme:light;background:#bfe0f2;color:var(--ink);font:600 16px/1.35 Fredoka,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 45%,transparent 58%,#2d1f5a55 100%)}
 [hidden]{display:none!important}
 h1,h2,button,#count,#trick,.num{font-family:"Lilita One",Fredoka,Impact,sans-serif;font-weight:400}
 button{min-height:44px;padding:8px 18px;border:3px solid var(--ink);border-radius:14px;background:var(--red);color:#fff;font-size:19px;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
@@ -54,7 +53,7 @@ button:disabled{background:#8a8692;cursor:default}
 #trucks dd{margin:0;height:9px;border-radius:5px;background:#3e3a4640;overflow:hidden}#trucks dd i{display:block;height:100%;background:var(--ink)}
 #trucks button{width:100%;padding:6px;font-size:17px}
 #tune label{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin-top:10px}#tune input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--red);touch-action:none}
-#tune p{margin:0;font-weight:500}
+#tune select{font:inherit;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;min-height:44px}#tune label:has(select){align-items:center}#tune p{margin:0;font-weight:500}
 #pad{position:fixed;left:26px;bottom:26px;width:132px;height:132px;border-radius:50%;background:#3e3a4655;border:3px solid #faf0dcaa;touch-action:none}
 #pad i{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}
 #touch{display:none}.touch #touch{display:block}
@@ -78,12 +77,13 @@ button:disabled{background:#8a8692;cursor:default}
 <div id="count"></div><div id="trick"></div><div id="toast" class="card" role="status" hidden></div>
 <div id="result" class="card modal" hidden><h2></h2><p id="detail"></p><p id="prize" class="num"></p><div class="row"><button id="again">De novo</button><button id="close">Fechar</button></div></div>
 <div id="garage" class="card modal" hidden><div class="head"><h2>Garagem</h2><button data-close>Fechar</button></div><div id="trucks"></div></div>
-<div id="tune" class="card modal" hidden><div class="head"><h2>Ajustes</h2><button data-close>Fechar</button></div><p>Mexa, feche e dirija. Quando ficar bom, copie e mande no chat.</p><div id="sliders"></div><div class="row"><button id="copy">Copiar ajustes</button><button id="reset">Voltar ao padrão</button></div></div>
+<div id="tune" class="card modal" hidden><div class="head"><h2>Ajustes</h2><button data-close>Fechar</button></div><p>Mexa, feche e dirija. Quando ficar bom, copie e mande no chat.</p><label for="quality">Gráficos<select id="quality"><option value="auto">Automático</option><option value="2">Alto</option><option value="1">Médio</option><option value="0">Leve</option></select></label><div id="sliders"></div><div class="row"><button id="copy">Copiar ajustes</button><button id="reset">Voltar ao padrão</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="settings.js"></script>
 <script src="physics.js"></script>
 <script src="terrain.js"></script>
 <script src="models.js"></script>
+<script src="fx.js"></script>
 <script src="scenery.js"></script>
 <script src="game.js"></script>
 </body></html>
