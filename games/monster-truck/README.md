@@ -28,9 +28,19 @@ também *Enable Studio Access to API Services* em um jogo de teste.
 
 ## Versão de navegador
 
-`web/` tem o mesmo mapa, os mesmos caminhões e a mesma física em three.js, para testar ideias rápido.
-`build_assets` gera os dados dela. Ao mudar `src/shared/TruckPhysics.luau`, mude também `web/physics.js`
-e confira com `node tools/test_web.cjs <caminho do three.cjs>`.
+`web/` está à frente da versão do Roblox: é onde as ideias são testadas antes. Pistas em relevo de verdade,
+rodas que encostam em chão e muro, carros que vêm até você e explodem, e visual facetado. O Roblox ainda
+usa o mapa, a física e as regras antigas; a adaptação vem depois que esta versão for aprovada.
+
+| Arquivo | O que tem |
+|---|---|
+| `settings.js` | velocidade, preços, metas e tipos de carro |
+| `terrain.js` | relevo, muros e traçado dos quatro lugares |
+| `physics.js` | suspensão, pneus, batidas e piloto dos robôs |
+| `models.js`, `scenery.js` | modelos, estádio, torcida, céu e luz |
+| `game.js` | modos, carros, efeitos, câmera e telas |
+
+Confira com `node tools/test_web.cjs <caminho do three.cjs>`. Para abrir, sirva a pasta `web/` por HTTP.
 
 ## Mudar o jogo
 

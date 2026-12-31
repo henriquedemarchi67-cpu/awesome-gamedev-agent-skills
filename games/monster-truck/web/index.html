@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Monster truck maluco</title>
-<meta name="claude:search" content="A playable 3D monster truck game in Portuguese, for keyboard, touch or gamepad. The player races three bots, crushes cars, does long jumps and flips, earns coins and unlocks trucks. Bright low-poly cartoon look with big googly eyes. Also: driving game, stunt game, test version of a Roblox game.">
+<meta name="claude:search" content="A playable 3D monster truck game in Portuguese, for keyboard, touch or gamepad. The player races three bots in a dirt stadium, blows up cars that drive up, does long jumps and flips, earns coins and unlocks trucks. Faceted low-poly cartoon look with big googly eyes, packed stands and fire jets. Also: driving game, stunt game, test version of a Roblox game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Fredoka:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -10,6 +10,7 @@
 html,body{height:100%;margin:0;overflow:hidden}
 body{color-scheme:light;background:#bfe0f2;color:var(--ink);font:600 16px/1.35 Fredoka,"Trebuchet MS",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 45%,transparent 58%,#2d1f5a55 100%)}
 [hidden]{display:none!important}
 h1,h2,button,#count,#trick,.num{font-family:"Lilita One",Fredoka,Impact,sans-serif;font-weight:400}
 button{min-height:44px;padding:8px 18px;border:3px solid var(--ink);border-radius:14px;background:var(--red);color:#fff;font-size:19px;cursor:pointer;box-shadow:0 4px 0 var(--ink)}
@@ -33,8 +34,8 @@ button:disabled{background:#8a8692;cursor:default}
 #dash .num{font-size:24px;line-height:1.1}
 #fuel{height:14px;margin-top:5px;background:#6a6474;border-radius:7px;overflow:hidden}#fuel i{display:block;height:100%;background:var(--red);transform-origin:left}
 #count,#trick{position:fixed;left:0;right:0;text-align:center;color:var(--yellow);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;pointer-events:none}
-#count{top:26%;font-size:clamp(70px,16vw,130px);line-height:1}#trick{top:19%;font-size:clamp(28px,6vw,48px)}
-#toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 16px;text-align:center;pointer-events:none;z-index:5}
+#count{top:34%;font-size:clamp(70px,16vw,130px);line-height:1}#trick{top:24%;font-size:clamp(28px,6vw,48px)}
+#toast{position:fixed;left:50%;top:84px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);padding:8px 16px;text-align:center;pointer-events:none;z-index:5}
 #arrow{position:fixed;width:90px;margin-left:-45px;text-align:center;color:var(--yellow);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;font-size:20px;line-height:1.05;pointer-events:none;left:0;top:0}
 #map{position:fixed;right:16px;top:70px;width:120px;height:104px}
 .modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;touch-action:pan-y;z-index:4}
@@ -59,14 +60,14 @@ button:disabled{background:#8a8692;cursor:default}
 #touch{display:none}.touch #touch{display:block}
 #turbo{position:fixed;right:24px;bottom:28px;width:104px;height:104px;border-radius:50%;padding:0;font-size:22px}
 #flip{position:fixed;right:138px;bottom:26px;width:66px;height:66px;border-radius:50%;padding:0;font-size:16px;background:var(--blue)}
-.touch #toast{bottom:auto;top:66px}.touch.playing #toast{top:128px}
+.touch #toast{top:66px}.touch.playing #toast{top:128px}
 @media(max-width:760px){.touch #toast{top:76px;font-size:15px}.touch.playing #toast{top:134px;max-width:calc(100% - 136px);left:calc(50% - 52px)}#board{gap:10px;top:66px}#board .num{font-size:19px}#map{top:122px;width:92px;height:80px}#trucks{grid-template-columns:repeat(2,minmax(0,1fr))}.touch #dash{width:130px;bottom:auto;top:14px;left:16px;transform:none;padding:4px 10px}.touch #dash .num{font-size:18px}.touch #menu{top:46%}}
-@media(max-height:480px){#menu{width:150px;gap:5px;top:44%}#menu button{min-height:40px;font-size:16px;padding:3px 8px}.touch #dash{width:130px;bottom:auto;top:12px;left:180px;transform:none;padding:4px 10px}.touch #dash .num{font-size:17px}.touch.playing #dash{left:16px}.touch.playing #board{left:46%}#map{top:66px;width:92px;height:80px}.touch #menu~#touch #pad{left:190px}.touch.playing #touch #pad{left:26px!important}#title h1{font-size:52px}#toast{bottom:16px}#board{top:12px}.touch.playing #toast{top:68px;left:46%}#trucks{grid-template-columns:repeat(4,minmax(0,1fr))}#trucks dl{display:none}}
+@media(max-height:480px){#menu{width:150px;gap:5px;top:44%}#menu button{min-height:40px;font-size:16px;padding:3px 8px}.touch #dash{width:130px;bottom:auto;top:12px;left:180px;transform:none;padding:4px 10px}.touch #dash .num{font-size:17px}.touch.playing #dash{left:16px}.touch.playing #board{left:46%}#map{top:66px;width:92px;height:80px}.touch #menu~#touch #pad{left:190px}.touch.playing #touch #pad{left:26px!important}#title h1{font-size:52px}#toast{top:66px}#board{top:12px}.touch.playing #toast{top:68px;left:46%}#trucks{grid-template-columns:repeat(4,minmax(0,1fr))}#trucks dl{display:none}}
 </style></head><body>
 <canvas id="view" aria-label="Pista de monster trucks em 3D"></canvas>
 <div id="title"><h1>Monster<br>Truck Maluco</h1><div><button id="start" disabled>Carregando</button><p id="how">WASD dirige, espaço é o turbo, R desvira</p></div></div>
 <div id="hud" hidden>
-  <nav id="menu"><button data-play="race">Corrida</button><button data-play="crush">Esmaga-carros</button><button data-play="jump">Salto longo</button><button data-play="stunt">Manobras</button><button id="openGarage">Garagem</button></nav>
+  <nav id="menu"><button data-play="race">Corrida</button><button data-play="crush">Esmaga-carros</button><button data-play="jump">Salto longo</button><button data-play="stunt">Treinar manobras</button><button id="openGarage">Garagem</button></nav>
   <div id="top"><span id="coins" class="dark num">0</span><button id="openTune">Ajustes</button><button id="mute" aria-pressed="false">Som</button></div>
   <div id="board" class="dark" hidden><span id="score" class="num"></span><span id="clock" class="num"></span><button id="quit">Sair</button></div>
   <canvas id="map" class="dark" width="240" height="208" hidden></canvas>
@@ -79,6 +80,10 @@ button:disabled{background:#8a8692;cursor:default}
 <div id="garage" class="card modal" hidden><div class="head"><h2>Garagem</h2><button data-close>Fechar</button></div><div id="trucks"></div></div>
 <div id="tune" class="card modal" hidden><div class="head"><h2>Ajustes</h2><button data-close>Fechar</button></div><p>Mexa, feche e dirija. Quando ficar bom, copie e mande no chat.</p><div id="sliders"></div><div class="row"><button id="copy">Copiar ajustes</button><button id="reset">Voltar ao padrão</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="settings.js"></script>
 <script src="physics.js"></script>
+<script src="terrain.js"></script>
+<script src="models.js"></script>
+<script src="scenery.js"></script>
 <script src="game.js"></script>
 </body></html>

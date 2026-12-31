@@ -1,19 +1,16 @@
-// Monster Truck Maluco, versão de navegador. Mapa, caminhões e regras vêm de world.json,
-// trucks.json e config.json, gerados por tools/build_assets.luau.
+// Monster Truck Maluco, versão de navegador: modos, carros, efeitos, câmera e telas.
+// Números em settings.js, relevo em terrain.js, física em physics.js, visual em models.js e scenery.js.
 (async () => {
-  const $ = id => document.getElementById(id), P = Physics, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-  const { clamp, lerp } = THREE.MathUtils, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const $ = id => document.getElementById(id), P = Physics, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), cfg = Settings;
+  const { clamp, lerp } = THREE.MathUtils, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, rand = (a, b) => a + Math.random() * (b - a);
   const fail = m => { $('start').textContent = m; };
-  let cfg, worldData, truckData;
-  try {
-    [cfg, worldData, truckData] = await Promise.all(['config', 'world', 'trucks'].map(f => fetch(f + '.json').then(r => { if (!r.ok) throw Error(f); return r.json(); })));
-  } catch (e) { return fail('Não carregou. Recarregue a página'); }
-  const track = P.course(cfg);
+  if (document.fonts) await Promise.race([document.fonts.load('40px "Lilita One"'), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
 
   // ---------------------------------------------------------------- progresso neste navegador
   const KEY = 'monster-truck-maluco';
   const save = { coins: 0, owned: ['Trovao'], truck: 'Trovao', best: {}, medals: {}, tune: {}, mute: false };
-  try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* sem armazenamento */ }
+  try { const old = JSON.parse(localStorage.getItem(KEY) || '{}'); Object.assign(save, old); if (old.version !== 2) { save.best = {}; save.medals = {}; } } catch (e) { /* sem armazenamento */ }
+  save.version = 2; // pistas novas: recordes antigos não valem, moedas e caminhões sim
   if (!cfg.trucks[save.truck]) save.truck = 'Trovao';
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* segue sem salvar */ } $('coins').textContent = save.coins; };
   const KNOBS = [
@@ -30,96 +27,29 @@
   let ratio = Math.min(devicePixelRatio, 1.75);
   renderer.setPixelRatio(ratio);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 1, 1600);
-  scene.background = new THREE.Color('#bfe0f2'); scene.fog = new THREE.Fog('#cfe6ee', 330, 1250);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#cbb8a4', 2));
-  const sun = new THREE.DirectionalLight('#fff0d8', 2.1), S = 95;
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.25;
-  Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 420 });
-  scene.add(sun, sun.target);
-
-  const cylinder = new THREE.CylinderGeometry(0.5, 0.5, 1, 18); cylinder.rotateZ(Math.PI / 2);
-  const wedge = new THREE.BufferGeometry();
-  {
-    const c = [[-1, -1, -1], [1, -1, -1], [-1, -1, 1], [1, -1, 1], [-1, 1, 1], [1, 1, 1]].map(a => a.map(x => x / 2));
-    const f = [0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 0, 4, 5, 0, 5, 1, 0, 2, 4, 1, 5, 3];
-    wedge.setAttribute('position', new THREE.Float32BufferAttribute(f.flatMap(i => c[i]), 3)); wedge.computeVertexNormals();
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, 1, 3200);
+  scene.fog = new THREE.Fog('#fff', 350, 1500);
+  const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(), S = 95, sunFrom = V();
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.3;
+  Object.assign(sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 460 });
+  scene.add(hemi, sun, sun.target);
+  let place = null, venue = null;
+  function go(name) {
+    if (place?.name === name) return;
+    if (place) scene.remove(place.group);
+    place = Scenery.get(name); venue = place.v; scene.add(place.group);
+    const m = place.mood; scene.fog.color.set(m.fog); hemi.color.set(m.hemi[0]); hemi.groundColor.set(m.hemi[1]); hemi.intensity = m.hemi[2]; sun.color.set(m.sun); sun.intensity = m.power; sunFrom.set(...m.from).normalize().multiplyScalar(210);
   }
-  const GEO = { Block: new THREE.BoxGeometry(1, 1, 1), Ball: new THREE.IcosahedronGeometry(0.5, 2), Cylinder: cylinder, Wedge: wedge };
-  const lambert = o => new THREE.MeshLambertMaterial(o);
-  const matrixOf = r => new THREE.Matrix4().set(r.m[3], r.m[4], r.m[5], r.m[0], r.m[6], r.m[7], r.m[8], r.m[1], r.m[9], r.m[10], r.m[11], r.m[2], 0, 0, 0, 1);
-  const scaleOf = r => new THREE.Matrix4().makeScale(...r.s);
-
-  // Junta várias peças em uma malha só, com cor por vértice.
-  function merge(records, origin = new THREE.Matrix4()) {
-    const pos = [], nor = [], col = [], c = new THREE.Color();
-    for (const r of records) {
-      const g = (GEO[r.k].index ? GEO[r.k].toNonIndexed() : GEO[r.k].clone()).applyMatrix4(origin.clone().multiply(matrixOf(r)).multiply(scaleOf(r)));
-      c.set('#' + r.c);
-      const p = g.attributes.position.array, n = g.attributes.normal.array;
-      for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); }
-      for (let i = 0; i < p.length / 3; i++) col.push(c.r, c.g, c.b);
-    }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    return g;
-  }
-
-  // Cenário em malhas instanciadas; carros e torcida guardam o índice para se mexerem.
-  const solids = [], cars = {}, fans = {};
-  {
-    const buckets = {};
-    for (const r of worldData) {
-      if (r.h) { const s = P.solid(r); solids.push(s); if (r.n === 'Lataria') (cars[r.g] ||= { parts: [] }).solid = s; }
-      if (r.a === 0) continue;
-      const flat = r.n === 'Grama' || r.n === 'Terra' || r.n === 'Piso' || r.n === 'Mancha' || r.n === 'Morro';
-      const key = r.k + (r.n === 'Lampada' ? 'glow' : flat ? 'flat' : '');
-      (buckets[key] ||= []).push(r);
-    }
-    for (const key in buckets) {
-      const list = buckets[key], geo = GEO[key.replace(/glow|flat/, '')];
-      const mesh = new THREE.InstancedMesh(geo, key.endsWith('glow') ? new THREE.MeshBasicMaterial() : lambert(), list.length);
-      const c = new THREE.Color();
-      list.forEach((r, i) => {
-        const m = matrixOf(r).multiply(scaleOf(r));
-        mesh.setMatrixAt(i, m); mesh.setColorAt(i, c.set('#' + r.c));
-        if (r.g) (r.g[0] === 'c' ? (cars[r.g] ||= { parts: [] }).parts : (fans[r.g] ||= [])).push({ mesh, i, m });
-      });
-      mesh.castShadow = !key.endsWith('flat') && !key.endsWith('glow'); mesh.receiveShadow = true; mesh.frustumCulled = false;
-      scene.add(mesh);
-    }
-    for (const r of worldData) if (r.t) { // letreiros
-      const c = document.createElement('canvas'); c.width = 512; c.height = r.t.length > 5 ? 64 : 256;
-      const x = c.getContext('2d'); x.font = `400 ${r.t.length > 5 ? 60 : 190}px "Lilita One",Impact,sans-serif`; x.fillStyle = '#f8c858'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      x.fillText(r.t, 256, c.height / 2);
-      const board = r.n === 'Placa', tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(board ? 10 : 48, board ? 6 : 6), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
-      sign.applyMatrix4(matrixOf(r).multiply(new THREE.Matrix4().makeTranslation(board ? -0.6 : 0, 0, board ? 0 : 1.1)).multiply(new THREE.Matrix4().makeRotationY(board ? -Math.PI / 2 : 0)));
-      scene.add(sign);
-    }
-  }
-  const carList = Object.values(cars).map(c => ({ ...c, h: c.solid.h[1], y: c.solid.y, factor: 1, shown: 1, flatFor: 0, down: false }));
 
   // ---------------------------------------------------------------- caminhões
-  const models = {};
-  const box = (s, p, c, k = 'Block') => ({ k, s, c, m: [...p, 1, 0, 0, 0, 1, 0, 0, 0, 1] });
-  const DRIVER = [box([1.9, 2, 1.3], [0, 3.4, 1.4], '5c96c8'), box([1.7, 1.7, 1.7], [0, 5.2, 1.3], 'f4ceac', 'Ball'), box([1.9, 1, 1.9], [0, 5.8, 1.35], 'f8c858', 'Ball'),
-    box([0.6, 0.6, 0.6], [-0.35, 5.3, 0.6], 'ffffff', 'Ball'), box([0.6, 0.6, 0.6], [0.35, 5.3, 0.6], 'ffffff', 'Ball'), box([0.28, 0.28, 0.28], [-0.35, 5.3, 0.33], '3e3a46', 'Ball'), box([0.28, 0.28, 0.28], [0.35, 5.3, 0.33], '3e3a46', 'Ball')];
-  for (const id of cfg.order) {
-    const own = truckData.filter(r => r.g.split(':')[0] === id && r.a !== 0), body = own.filter(r => !r.g.includes(':'));
-    const hub = P.HUBS[0], back = new THREE.Matrix4().makeTranslation(-hub.x, -(hub.y - 1.4), -hub.z);
-    models[id] = {
-      body: merge([...body.filter(r => r.n !== 'Pupila' && !r.a), ...DRIVER]), glass: merge(body.filter(r => r.a)),
-      pupils: merge(body.filter(r => r.n === 'Pupila')), wheel: merge(own.filter(r => r.g === id + ':1'), back),
-    };
-  }
-  const paint = lambert({ vertexColors: true }), glass = lambert({ vertexColors: true, transparent: true, opacity: 0.55 });
+  const paint = Scenery.paint, glass = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.42 }), models = {};
+  for (const id of cfg.order) models[id] = Models.truck(id);
   function truckMesh(id) {
     const m = models[id], g = new THREE.Group(), mesh = (geo, mat = paint) => { const x = new THREE.Mesh(geo, mat); x.castShadow = mat === paint; x.receiveShadow = true; return x; };
     const wheels = P.HUBS.map(h => { const w = mesh(m.wheel); w.position.set(h.x, h.y - 1.4, h.z); w.rotation.order = 'YXZ'; g.add(w); return w; });
-    const pupils = mesh(m.pupils);
+    const axles = [-5.2, 5.2].map(z => { const a = mesh(m.axle); a.position.set(0, -2.4, z); g.add(a); return a; }), pupils = mesh(m.pupils);
     g.add(mesh(m.body), mesh(m.glass, glass), pupils);
-    return { g, wheels, pupils };
+    return { g, wheels, axles, pupils };
   }
   function makeTruck(id, pose, extra = {}) {
     const b = P.body(pose.p, pose.yaw), look = truckMesh(id);
@@ -132,13 +62,15 @@
     Object.assign(t.b, b); t.p0.copy(b.p); t.q0.copy(b.q); t.oldV.set(0, 0, 0); t.steer = 0; t.warps = (t.warps || 0) + 1;
     if (t === me) camReady = false;
   }
+  // Pose na pista, na altura do chão
+  const onTrack = (d, side) => { const o = venue.track.pose(d, side, 0); o.p.y = venue.height(o.p.x, o.p.z) + 6.4; return o; };
 
   // Fotos da garagem
   const photos = {};
   {
-    const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(36, 4 / 3, 1, 200), l = new THREE.DirectionalLight('#fff0d8', 2.2);
-    l.position.set(3, 6, -4); s.add(new THREE.HemisphereLight('#fff', '#cbb8a4', 2.2), l); c.position.set(20, 11, -29); c.lookAt(0, 1.3, 0);
-    renderer.setPixelRatio(1); renderer.setSize(360, 270, false); renderer.setClearColor(0, 0);
+    const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(36, 4 / 3, 1, 200), l = new THREE.DirectionalLight('#fff0d8', 2.9);
+    l.position.set(3, 6, -4); s.add(new THREE.HemisphereLight('#f2fbff', '#7a68b0', 2.1), l); c.position.set(20, 11, -29); c.lookAt(0, 1.3, 0);
+    renderer.setPixelRatio(1); renderer.setSize(480, 360, false); renderer.setClearColor(0, 0);
     for (const id of cfg.order) { const t = truckMesh(id); s.add(t.g); renderer.render(s, c); photos[id] = $('view').toDataURL('image/png'); s.remove(t.g); }
     renderer.setPixelRatio(ratio);
   }
@@ -167,22 +99,41 @@
     o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.35, t); g.gain.exponentialRampToValueAtTime(0.001, t + time); o.connect(g).connect(out); o.start(t); o.stop(t + time);
   }
 
-  // ---------------------------------------------------------------- poeira e confete
-  const PUFFS = 220, puffs = [], puffMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), lambert(), PUFFS), tmpM = new THREE.Matrix4(), tmpC = new THREE.Color();
-  puffMesh.frustumCulled = false; scene.add(puffMesh);
-  for (let i = 0; i < PUFFS; i++) { puffs.push({ life: 0, max: 1, p: V(), v: V(), size: 1, fall: 0 }); puffMesh.setColorAt(i, tmpC.set('#dcbc90')); }
-  let nextPuff = 0;
-  function puff(p, v, size, life, color, fall = 0) {
-    const i = nextPuff++ % PUFFS, o = puffs[i]; o.p.copy(p); o.v.copy(v); o.size = size; o.life = o.max = life; o.fall = fall;
-    puffMesh.setColorAt(i, tmpC.set(color)); puffMesh.instanceColor.needsUpdate = true;
+  // ---------------------------------------------------------------- poeira, fogo e destroços
+  const tmpM = new THREE.Matrix4(), tmpC = new THREE.Color(), tmpQ = new THREE.Quaternion(), tmpS = V();
+  function pool(count, geo, mat, shadow) {
+    const mesh = new THREE.InstancedMesh(geo, mat, count), list = Array.from({ length: count }, () => ({ life: 0, max: 1, p: V(), v: V(), size: 1, fall: 0, spin: V(), q: new THREE.Quaternion(), shape: V(1, 1, 1), drawn: true }));
+    mesh.frustumCulled = false; mesh.castShadow = !!shadow; for (let i = 0; i < count; i++) mesh.setColorAt(i, tmpC.set('#fff')); scene.add(mesh); let next = 0;
+    return {
+      list, add(p, v, size, life, color, fall = 0) { const i = next++ % count, o = list[i]; o.p.copy(p); o.v.copy(v); o.size = size; o.life = o.max = life; o.fall = fall; o.drawn = true; mesh.setColorAt(i, tmpC.set(color)); mesh.instanceColor.needsUpdate = true; return o; },
+      move(dt, solid) {
+        list.forEach((o, i) => {
+          if (o.life <= 0 && !o.drawn) return;
+          o.life = Math.max(o.life - dt, 0); o.drawn = o.life > 0; o.v.y -= o.fall * dt; o.p.addScaledVector(o.v, dt);
+          const k = o.life / o.max; let s = o.size * (solid ? Math.min(k * 4, 1) : o.fall ? k : Math.sin(Math.PI * Math.sqrt(k)));
+          if (solid && o.drawn) { const g = venue.height(o.p.x, o.p.z) + 0.5; if (o.p.y < g) { o.p.y = g; o.v.y = Math.abs(o.v.y) * 0.45; o.v.x *= 0.7; o.v.z *= 0.7; o.spin.multiplyScalar(0.6); } const w = o.spin.length(); if (w > 0.1) o.q.premultiply(tmpQ.setFromAxisAngle(o.spin.clone().divideScalar(w), w * dt)); }
+          mesh.setMatrixAt(i, tmpM.compose(o.p, o.q, tmpS.copy(o.shape).multiplyScalar(s)));
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      },
+    };
   }
-  function movePuffs(dt) {
-    puffs.forEach((o, i) => {
-      o.life = Math.max(o.life - dt, 0); o.v.y -= o.fall * dt; o.p.addScaledVector(o.v, dt);
-      const k = o.life / o.max, s = o.fall ? o.size * k : o.size * Math.sin(Math.PI * Math.sqrt(k));
-      puffMesh.setMatrixAt(i, tmpM.makeScale(s, s, s).setPosition(o.p));
-    });
-    puffMesh.instanceMatrix.needsUpdate = true;
+  const facet = new THREE.IcosahedronGeometry(0.5, 1), dust = pool(260, facet, new THREE.MeshLambertMaterial({ flatShading: true })), fire = pool(420, new Models.Kit().add(facet, '#ffffff', undefined, undefined, undefined, 0.45).done(), new THREE.MeshBasicMaterial({ fog: false, vertexColors: true }));
+  const scrap = pool(90, Models.box(1, 1, 1), new THREE.MeshLambertMaterial(), true), tires = pool(28, new Models.Kit().add(Models.tube(1.35, 1, 12), '#3b3747', undefined, [0, 0, Math.PI / 2]).add(Models.tube(0.7, 1.1, 8), '#a9aebb', undefined, [0, 0, Math.PI / 2]).done(), paint, true);
+  const puff = dust.add;
+  const HOT = ['#fff6c9', '#ffe15a', '#ffb02e', '#ff7a2a', '#ef4b35'];
+  function explode(p, color, power = 1) {
+    const at = p.clone(); at.y += 3;
+    fire.add(at, V(), 17 * power, 0.2, '#fffbe6');
+    for (let i = 0; i < 34; i++) { const a = rand(0, 6.28), r = rand(4, 26) * power; fire.add(at.clone().add(V(rand(-3, 3), rand(-1, 3), rand(-3, 3))), V(Math.cos(a) * r, rand(6, 34), Math.sin(a) * r), rand(3, 7) * power, rand(0.35, 0.8), HOT[i % 5]); }
+    for (let i = 0; i < 14; i++) puff(at.clone().add(V(rand(-4, 4), rand(0, 5), rand(-4, 4))), V(rand(-9, 9), rand(12, 26), rand(-9, 9)), rand(3, 6.5), rand(0.8, 1.5), i % 2 ? '#7d7090' : '#a89cb4');
+    for (let i = 0; i < 12; i++) { const o = scrap.add(at, V(rand(-34, 34), rand(20, 52), rand(-34, 34)), 1, rand(2, 3.2), i % 3 ? color : '#a9aebb', 85); o.shape.set(rand(1, 3.6), rand(0.3, 0.7), rand(1, 4)); o.spin.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); }
+    for (let i = 0; i < 4; i++) { const o = tires.add(at, V(rand(-30, 30), rand(24, 48), rand(-30, 30)), 1, 3.2, '#ffffff', 85); o.spin.set(rand(-12, 12), rand(-4, 4), rand(-4, 4)); }
+  }
+  let blaze = 0; // jatos de fogo do estádio
+  function jets(dt, now) {
+    blaze = Math.max(blaze - dt, 0); if (calm) return;
+    place.jets.forEach((j, i) => { if ((!blaze && (now / 1000 + i * 1.3) % 7 > 0.8) || j.distanceToSquared(camera.position) > 270 ** 2) return; for (let n = Math.floor(dt * 34 + Math.random()); n > 0; n--) fire.add(j.clone().add(V(0, rand(0, 6), 0)), V(rand(-2, 2), rand(36, 52), rand(-2, 2)), rand(3, 5.5), rand(0.4, 0.62), HOT[Math.floor(rand(0, 5))]); });
   }
 
   // ---------------------------------------------------------------- controles
@@ -227,59 +178,59 @@
 
   // ---------------------------------------------------------------- estado do jogo
   let me = null, mode = 'title', run = null, camReady = false, fuel = 100, spent = false, turboOn = false, upside = 0, shake = 0, rescued = -9, time = 0;
-  const others = [], home = { p: V(0, 7, 95), yaw: 0 };
-  const show = cfg.order.map((id, i) => makeTruck(id, { p: V(-27 + i * 18, 5.6, 95 - Math.abs(i - 1.5) * 4), yaw: (1.5 - i) * -0.22 }));
+  const others = [], up = b => V(0, 1, 0).applyQuaternion(b.q).y;
+  go('show');
+  const show = cfg.order.map((id, i) => makeTruck(id, { p: V(-27 + i * 18, 5.6, 108 - Math.abs(i - 1.5) * 4), yaw: (1.5 - i) * -0.22 }));
   const timers = {};
   function say(id, text, seconds) { const e = $(id); e.textContent = text; e.hidden = false; clearTimeout(timers[id]); timers[id] = setTimeout(() => { e.textContent = ''; if (id === 'toast') e.hidden = true; }, seconds * 1000); }
-  const medalFor = (goals, score) => goals.filter(g => score >= g).length;
+  const medalFor = (goals, score) => goals.filter(g => score >= g).length, num = x => String(x).replace('.', ',');
 
   function setMode(m) {
     mode = m;
     const playing = m !== 'free' && m !== 'title';
     $('menu').hidden = playing; $('board').hidden = !playing; $('map').hidden = m !== 'race'; $('arrow').hidden = m !== 'race';
-    $('openTune').hidden = playing; document.body.classList.toggle('playing', playing);
+    $('openTune').hidden = playing && m !== 'stunt'; document.body.classList.toggle('playing', playing);
   }
   const hush = () => { $('toast').hidden = true; };
-  function clearRun() { others.splice(0).forEach(discard); if (me) me.locked = false; run = null; setMode('free'); }
+  function clearRun() { others.splice(0).forEach(discard); clearCars(); if (me) me.locked = false; run = null; setMode('free'); }
+  function lobby() { clearRun(); go('show'); warp(me, venue.home); }
 
   function rescue() {
     if (!me || me.locked || time - rescued < 1) return;
     rescued = time; upside = 0;
-    if (run?.key === 'race') { const last = (run.me.gate + track.gates.length - 1) % track.gates.length; return warp(me, track.pose(track.gates[last] + 4, 0, 7)); }
-    if (run?.key === 'jump') return warp(me, START.jump);
+    if (run?.key === 'race') { const n = venue.gates.length; return warp(me, onTrack(venue.gates[(run.me.gate + n - 1) % n] + 4, 0)); }
+    if (run?.key === 'jump') return warp(me, venue.home);
     const f = V(0, 0, -1).applyQuaternion(me.b.q), p = me.b.p.clone();
-    if (Math.abs(p.x) > 485 || p.z < -445 || p.z > 487 || p.y < -5) return warp(me, home);
-    p.y += 6; warp(me, { p, yaw: Math.atan2(-f.x, -f.z) });
+    if (venue.wall(p.x, p.z).d < 0) return warp(me, venue.home);
+    p.y = venue.height(p.x, p.z) + 7; warp(me, { p, yaw: Math.atan2(-f.x, -f.z) });
   }
 
-  const START = {
-    crush: home, jump: { p: V(cfg.jumpStart, 7, cfg.laneZ), yaw: -Math.PI / 2 }, stunt: { p: V(-190, 7, cfg.stuntZ - 28), yaw: -Math.PI / 2 },
-  };
+  const PLACE = { race: 'race', crush: 'show', jump: 'jump', stunt: 'stunt' };
   function play(key) {
     wake(); release(); $('result').hidden = $('garage').hidden = $('tune').hidden = true;
-    clearRun(); fuel = 100; spent = false;
-    run = { key, score: 0, wait: 3.6, clock: 0, said: 4 };
+    clearRun(); go(PLACE[key]); fuel = 100; spent = false;
+    run = { key, score: 0, wait: 3.6, clock: 0, said: 4, spawn: 0, chain: 0, chainFor: 0 };
     if (key === 'race') {
-      const slot = i => track.pose(-16 - Math.floor(i / 2) * 24, i % 2 ? 9 : -9, 6.5);
+      const slot = i => onTrack(-16 - Math.floor(i / 2) * 26, i % 2 ? 13 : -13);
       const racer = (t, name, extra) => ({ t, name, gate: 1, lap: 1, progress: 0, finish: null, still: 0, at: V(), ...extra });
       // O jogador larga atrás: ultrapassar é metade da graça.
       for (let i = 0; i < cfg.race.grid - 1; i++) {
         const id = cfg.order[Math.floor(Math.random() * cfg.order.length)];
-        const skill = (0.98 - i * 0.05) * cfg.trucks.Trovao.speed / cfg.trucks[id].speed;
-        others.push(makeTruck(id, slot(i), { locked: true, skill, side: (i - 1) * 9 }));
+        const skill = (0.91 - i * 0.07) * cfg.trucks.Trovao.speed / cfg.trucks[id].speed;
+        others.push(makeTruck(id, slot(i), { locked: true, skill, side: (i - 1) * 13 }));
       }
       warp(me, slot(3));
-      run.me = racer(me, 'Você'); run.all = [...others.map((t, i) => racer(t, cfg.race.botNames[i])), run.me];
-      say('toast', '2 voltas. Passe pelos portões na ordem da seta.', 4);
-    } else { warp(me, START[key]); say('toast', cfg.challenges[key].hint, 4.5); }
-    me.locked = true; setMode(key);
+      run.me = racer(me, 'Você'); run.all = [...others.map((t, i) => racer(t, cfg.race.names[i])), run.me];
+      say('toast', '2 voltas. O atalho corta caminho, mas é apertado!', 4);
+    } else { warp(me, venue.home); say('toast', cfg.challenges[key].hint, 4.5); }
+    me.locked = true; setMode(key); blaze = 3;
   }
 
   function finish(title, detail, medal, coins, best) {
-    const key = run.key; save.coins += coins; store(); clearRun(); release();
+    const key = run.key; save.coins += coins; store(); clearRun(); release(); blaze = medal ? 4 : 0;
     const h = $('result').querySelector('h2'); h.textContent = title; h.dataset.m = medal;
     $('detail').textContent = detail + (best ? ' Recorde!' : ''); $('prize').textContent = `+${coins} moedas`;
-    $('again').onclick = () => play(key); $('result').hidden = false; hush();
+    $('again').onclick = () => load(() => play(key)); $('result').hidden = false; hush();
     if (medal) [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.35, i * 0.11));
   }
   function endChallenge() {
@@ -289,25 +240,25 @@
     if (medal && medal <= had) coins += Math.floor(cfg.medalRewards[medal - 1] / 4);
     const best = score > (save.best[run.key] || 0); if (best) save.best[run.key] = score;
     save.medals[run.key] = Math.max(had, medal);
-    finish(medal ? `Medalha de ${cfg.medals[medal - 1].toLowerCase()}` : c.label, `${String(score).replace('.', ',')} ${c.unit}.` + (medal < 3 ? ` Próxima meta: ${c.goals[medal]}.` : ''), medal, coins, best);
+    finish(medal ? `Medalha de ${cfg.medals[medal - 1]}` : c.label, `${num(score)} ${c.unit}.` + (medal < 3 ? ` Próxima meta: ${c.goals[medal]}.` : ''), medal, coins, best);
   }
 
   // ---------------------------------------------------------------- corrida
   function raceStep(dt) {
-    const L = track.length, n = track.gates.length;
+    const track = venue.track, L = track.length, gates = venue.gates, n = gates.length;
     for (const r of run.all) {
       if (r.finish !== null) continue;
-      const p = r.t.b.p, g = track.pose(track.gates[r.gate], 0, 0), dx = p.x - g.p.x, dz = p.z - g.p.z;
+      const p = r.t.b.p, g = track.pose(gates[r.gate], 0, 0), dx = p.x - g.p.x, dz = p.z - g.p.z;
       const past = dx * -Math.sin(g.yaw) + dz * -Math.cos(g.yaw);
-      if (past >= 0 && Math.hypot(dx, dz) < 48) {
+      if (past >= 0 && Math.hypot(dx, dz) < 52) {
         if (r.gate === 0 && ++r.lap > cfg.race.laps) { r.finish = run.clock; continue; }
         r.gate = (r.gate + 1) % n; if (r === run.me) tone(880, 0.12);
-        if (r === run.me && r.gate === 1) say('count', 'Última volta', 1.4);
+        if (r === run.me && r.gate === 1) say('trick', 'Última volta!', 1.6);
       }
-      const t = track.pose(track.gates[r.gate], 0, 0).p;
-      r.progress = (r.lap - 1) * L + (r.gate ? track.gates[r.gate] : L) - Math.hypot(p.x - t.x, p.z - t.z);
+      const t = track.pose(gates[r.gate], 0, 0).p;
+      r.progress = (r.lap - 1) * L + (r.gate ? gates[r.gate] : L) - Math.hypot(p.x - t.x, p.z - t.z);
       if (r !== run.me) { // robô preso volta ao último portão
-        if (p.distanceTo(r.at) > 6) { r.at.copy(p); r.still = 0; } else if ((r.still += dt) > 3) { r.still = 0; warp(r.t, track.pose(track.gates[(r.gate + n - 1) % n] + 4, r.t.side, 7)); }
+        if (p.distanceTo(r.at) > 6) { r.at.copy(p); r.still = 0; } else if ((r.still += dt) > 3) { r.still = 0; warp(r.t, onTrack(gates[(r.gate + n - 1) % n] + 4, r.t.side)); }
       }
     }
     const order = [...run.all].sort((a, b) => a.finish !== null || b.finish !== null ? (a.finish ?? 1e9) - (b.finish ?? 1e9) : b.progress - a.progress);
@@ -315,11 +266,11 @@
     if (run.me.finish !== null) {
       const place = run.place, medal = Math.max(4 - place, 0), t = Math.round(run.me.finish * 100) / 100, best = !save.best.race || t < save.best.race;
       if (best) save.best.race = t; save.medals.race = Math.max(save.medals.race || 0, medal);
-      finish(`${place}º lugar`, `Tempo: ${t.toFixed(2).replace('.', ',')} s.`, medal, cfg.race.rewards[place - 1], best);
+      finish(`${place}º lugar`, `Tempo: ${num(t.toFixed(2))} s.`, medal, cfg.race.rewards[place - 1], best);
     } else if (run.clock > cfg.race.timeout) finish('Tempo esgotado', 'Tente de novo.', 0, 0, false);
   }
 
-  // ---------------------------------------------------------------- manobras (as contas de Tricks.luau)
+  // ---------------------------------------------------------------- manobras
   const trick = { air: 0, pitch: 0, yaw: 0, warps: 0 };
   function trickStep(dt) {
     const b = me.b;
@@ -327,42 +278,87 @@
     if (!b.grounded && !b.scrape) { const w = b.w.clone().applyQuaternion(b.q.clone().conjugate()); trick.air += dt; trick.pitch += w.x * dt; trick.yaw += w.y * dt; return; }
     const { air, pitch, yaw } = trick; trick.air = trick.pitch = trick.yaw = 0;
     if (air < 0.6) return;
-    if (V(0, 1, 0).applyQuaternion(b.q).y < 0.4) return say('trick', 'Capotou!', 1.5);
+    if (up(b) < 0.4) return say('trick', 'Capotou!', 1.5);
     const turns = a => Math.floor(Math.abs(a) / (Math.PI * 2) + 0.25), flips = turns(pitch), spins = turns(yaw);
     const points = Math.floor(air * 100 + flips * 700 * Math.max(flips, 1) + spins * 400 * Math.max(spins, 1));
     if (run?.key !== 'stunt' && !flips && !spins) return;
-    const name = flips && spins ? 'Mortal com giro' : flips ? (flips > 1 ? `Mortal x${flips}` : 'Mortal') : spins ? `Giro ${spins * 360}` : 'Salto';
-    if (run?.key === 'stunt') run.score += points;
-    say('trick', `${name}  +${points}`, 1.7); if (flips || spins) { tone(660, 0.2); tone(990, 0.3, 0.1); }
+    const name = flips && spins ? 'Mortal com giro' : flips ? (flips > 1 ? `Mortal x${flips}` : pitch < 0 ? 'Mortal para a frente' : 'Mortal') : spins ? `Giro ${spins * 360}` : 'Salto';
+    if (run?.key === 'stunt') { run.score = Math.max(run.score, points); run.last = points; save.best.stunt = Math.max(save.best.stunt || 0, points); save.coins += Math.floor(points / 200); store(); }
+    say('trick', `${name}  +${points}`, 1.7); if (flips || spins) { blaze = 2; tone(660, 0.2); tone(990, 0.3, 0.1); }
   }
 
-  // ---------------------------------------------------------------- carros esmagados
-  function crushStep(dt, list) {
-    for (const c of carList) {
-      if (c.down && (c.flatFor -= dt) > 0) continue;
-      const s = c.solid; let hit = null;
-      for (const t of list) {
-        const q = t.b.p; if (Math.hypot(q.x - s.x, q.z - s.z) > 20 || q.y > 14) continue;
-        for (const h of P.HUBS) {
-          const w = V(h.x, h.y - t.b.lengths[0], h.z).applyQuaternion(t.b.q).add(q), dx = w.x - s.x, dz = w.z - s.z;
-          if (Math.abs(s.r[0] * dx + s.r[6] * dz) < 5 && Math.abs(s.r[2] * dx + s.r[8] * dz) < 9.2 && w.y < 7.8) hit = t;
-        }
-      }
-      if (c.down) { if (!hit) c.down = false, c.factor = 1; }
-      else if (hit) {
-        c.down = true; c.flatFor = 6; c.factor = 0.36;
-        if (hit === me) { save.coins += cfg.crushCoins; $('coins').textContent = save.coins; shake = Math.max(shake, 0.7); burst(1500, 0.4, 0.9); tone(150, 0.2, 0, 'square'); if (run?.key === 'crush' && !me.locked) run.score++; }
-        const color = ['#e45c4e', '#5c96c8', '#f8c858', '#faf0dc'];
-        for (let i = 0; i < 14; i++) puff(V(s.x, 3, s.z), V((Math.random() - 0.5) * 44, 14 + Math.random() * 20, (Math.random() - 0.5) * 44), 1.7, 0.9, color[i % 4], 50);
-      }
-      s.h[1] = c.h * c.factor; s.y = c.y * c.factor;
-    }
+  // ---------------------------------------------------------------- carros que vêm até você
+  const cars = [], carGeo = {}, LABEL = { comum: 'Bum!', medroso: 'Pegou o medroso!', valentao: 'Tchau, valentão!', dourado: 'DOURADO!' };
+  function clearCars() { cars.splice(0).forEach(discard); }
+  function spawnCar(type) {
+    if (!type) { let n = Math.random() * Object.values(cfg.cars).reduce((s, c) => s + c.chance, 0); for (type in cfg.cars) if ((n -= cfg.cars[type].chance) < 0) break; }
+    if (type === 'dourado' && cars.some(c => c.type === type)) type = 'comum';
+    // Sai por um dos túneis longe de você
+    const doors = venue.doors.filter(d => Math.hypot(d[0] - me.b.p.x, d[1] - me.b.p.z) > 90), [x, z] = doors[Math.floor(Math.random() * doors.length)], colors = cfg.cars[type].colors, color = colors[Math.floor(Math.random() * colors.length)];
+    const g = new THREE.Mesh(carGeo[type + color] ||= Models.car(type, color), paint); g.castShadow = g.receiveShadow = true; scene.add(g);
+    cars.push({ g, type, color, x, z, yaw: Math.atan2(x, z), v: 26, state: 'come', t: 0.9, age: 0, n: V(0, 1, 0), aim: rand(-0.6, 0.6), pace: rand(0.9, 1.15) });
   }
-  function drawCars(dt) {
-    for (const c of carList) {
-      if (Math.abs(c.shown - c.factor) < 0.004) continue;
-      c.shown += (c.factor - c.shown) * Math.min(dt * (c.factor < 1 ? 24 : 8), 1); if (Math.abs(c.shown - c.factor) < 0.004) c.shown = c.factor;
-      for (const p of c.parts) { p.mesh.setMatrixAt(p.i, tmpM.makeScale(1, c.shown, 1).multiply(p.m)); p.mesh.instanceMatrix.needsUpdate = true; }
+  function carsStep(dt) {
+    const crush = run?.key === 'crush', b = me.b, L = P.HUBS;
+    if (place.name !== 'show') return;
+    if (!run || !me.locked) {
+      timers.spawn = (timers.spawn || 0) - dt;
+      if (timers.spawn <= 0 && cars.length < (crush ? 11 : 5)) { spawnCar(crush ? null : Math.random() < 0.8 ? 'comum' : 'medroso'); timers.spawn = crush ? 0.75 : 2; }
+    }
+    const fast = Math.hypot(b.v.x, b.v.z);
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const c = cars[i], info = cfg.cars[c.type], dx = b.p.x - c.x, dz = b.p.z - c.z, d = Math.hypot(dx, dz) || 1, toMe = Math.atan2(-dx, -dz);
+      c.t -= dt; c.age += dt;
+      let want = info.speed * c.pace, dir = toMe + (d > 80 ? c.aim : 0);
+      if (c.state === 'come') {
+        if (c.t > 0) dir = Math.atan2(c.x, c.z); // sai reto do túnel
+        else if (c.type === 'dourado') { if (d < 120) { c.state = 'flee'; c.t = 2; } else dir = c.aim * 4 + c.age * 0.5; }
+        else if (c.type !== 'valentao' && d < (c.type === 'medroso' ? 62 : 50)) { c.state = 'stop'; c.t = c.type === 'medroso' ? 1.1 : 5; if (d < 60 && Math.random() < 0.5) tone(c.type === 'medroso' ? 620 : 380, 0.16, 0, 'square'); }
+      } else if (c.state === 'stop') { want = 0; if (c.t < 0) { if (c.type === 'medroso' && d < 75) { c.state = 'flee'; c.t = 3; } else if (d > 90) { c.state = 'come'; c.t = 0; } } }
+      else if (c.state === 'flee') { dir = toMe + Math.PI + Math.sin(c.age * 2.2 + c.aim * 9) * 0.7; want *= 1.15; if (c.t < 0) { c.state = 'come'; c.t = 0; } }
+      else { want = c.t > 0.7 ? -30 : 0; dir = c.yaw; if (c.t < 0) { c.state = 'come'; c.t = 0; } } // tonto depois de bater
+      const w = venue.wall(c.x, c.z);
+      if (w.d < 34 && c.state !== 'dizzy' && Math.sin(c.yaw) * w.x + Math.cos(c.yaw) * w.z > 0.1) dir = Math.atan2(c.x, c.z); // foge da parede
+      let turn = ((dir - c.yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+      c.yaw += clamp(turn, -2.6 * dt, 2.6 * dt) * Math.min(Math.abs(c.v) / 14, 1); c.v += clamp(want - c.v, -70 * dt, 42 * dt);
+      c.x -= Math.sin(c.yaw) * c.v * dt; c.z -= Math.cos(c.yaw) * c.v * dt;
+      for (const o of cars) if (o !== c) { const ex = c.x - o.x, ez = c.z - o.z, e = Math.hypot(ex, ez); if (e < 13 && e > 0.01) { c.x += ex / e * (13 - e) * 0.12; c.z += ez / e * (13 - e) * 0.12; } }
+      const q = venue.wall(c.x, c.z); if (q.d < 7) { c.x += q.x * (7 - q.d); c.z += q.z * (7 - q.d); }
+      c.y = venue.height(c.x, c.z); c.n.lerp(venue.normal(c.x, c.z), Math.min(dt * 12, 1)).normalize();
+      if (c.type === 'dourado' && c.age > 18) { for (let k = 0; k < 8; k++) puff(V(c.x, c.y + 3, c.z), V(rand(-12, 12), rand(4, 14), rand(-12, 12)), 5, 0.7, '#ffe98a'); discard(c); cars.splice(i, 1); continue; }
+
+      // Encostou?
+      if (d > 22 || me.locked) continue;
+      const cs = Math.cos(c.yaw), sn = Math.sin(c.yaw); let hit = false, above = false;
+      for (let k = 0; k < 4; k++) {
+        const h = L[k], p = V(h.x, h.y - b.lengths[k], h.z).applyQuaternion(b.q).add(b.p), rx = p.x - c.x, rz = p.z - c.z, foot = p.y - P.R - c.y;
+        if (Math.abs(rx * cs - rz * sn) < 4.7 && Math.abs(rx * sn + rz * cs) < 9.4 && foot < 4.6) { hit = true; above ||= foot > 1; }
+      }
+      if (!hit) continue;
+      if (fast < 9 && b.v.y > -9 && c.type !== 'valentao') { c.x -= dx / d * 14 * dt; c.z -= dz / d * 14 * dt; continue; } // só empurra
+      if (c.type === 'valentao' && !above && fast < 26 && c.state !== 'dizzy') {
+        const nx = dx / d, nz = dz / d; b.v.x += nx * 30; b.v.z += nz * 30; b.v.y += 9; b.w.y += rand(-1.5, 1.5); c.state = 'dizzy'; c.t = 1.9; c.v = -30;
+        shake = 1; burst(900, 0.35, 0.9); say('trick', 'Levou uma!', 1); for (let k = 0; k < 8; k++) puff(V(c.x + dx * 0.4, c.y + 3, c.z + dz * 0.4), V(rand(-18, 18), rand(6, 18), rand(-18, 18)), 3, 0.5, '#fff1d0'); continue;
+      }
+      if (c.type === 'valentao' && c.state === 'dizzy' && c.t > 1.5) continue;
+      discard(c); cars.splice(i, 1); explode(V(c.x, c.y, c.z), c.color, c.type === 'dourado' ? 1.5 : 1);
+      b.v.y += b.grounded ? 11 : 6; shake = Math.max(shake, 1.1); fuel = Math.min(fuel + 25, 100); blaze = Math.max(blaze, 0.8);
+      burst(1400, 0.75, 1.4); burst(240, 0.9, 1.3); tone(90, 0.4, 0, 'square');
+      if (crush) {
+        run.score += info.points; run.chain = run.chainFor > 0 ? run.chain + 1 : 1; run.chainFor = 1.6;
+        say('trick', `${LABEL[c.type]} +${info.points}${run.chain > 1 ? `  ${run.chain} seguidos` : ''}`, 1.2); if (c.type === 'dourado') [784, 988, 1319].forEach((f, k) => tone(f, 0.3, k * 0.08));
+      } else { save.coins += info.points; store(); }
+    }
+    if (run) run.chainFor -= dt;
+  }
+  const carUp = V(), carF = V(), carR = V();
+  function drawCars(now) {
+    for (const c of cars) {
+      carUp.copy(c.n); carF.set(Math.sin(c.yaw), 0, Math.cos(c.yaw)); carR.crossVectors(carUp, carF).normalize(); carF.crossVectors(carR, carUp);
+      const shiver = c.state === 'stop' ? (c.type === 'medroso' ? 0.12 : 0.04) : 0.03;
+      c.g.position.set(c.x + (calm ? 0 : Math.sin(now * 0.06 + c.aim * 50) * shiver), c.y + Math.abs(Math.sin(now * 0.012 + c.aim * 9)) * Math.min(Math.abs(c.v) / 60, 0.5), c.z);
+      c.g.quaternion.setFromRotationMatrix(tmpM.makeBasis(carR, carUp, carF)); if (c.state === 'dizzy') c.g.rotateZ(Math.sin(now * 0.02) * 0.1);
+      const s = Math.min(c.age * 3, 1); c.g.scale.setScalar(s);
     }
   }
 
@@ -374,7 +370,7 @@
     if (run) {
       if (run.wait > 0) {
         run.wait -= DT; const n = Math.ceil(run.wait);
-        if (n < run.said && n <= 3) { run.said = n; if (n > 0) { say('count', n, 0.8); tone(440, 0.2); } else { say('count', 'Vai!', 0.9); tone(880, 0.5); me.locked = false; others.forEach(o => { o.locked = false; }); } }
+        if (n < run.said && n <= 3) { run.said = n; if (n > 0) { say('count', n, 0.8); tone(440, 0.2); } else { say('count', 'Vai!', 0.9); tone(880, 0.5); blaze = 1.5; me.locked = false; others.forEach(o => { o.locked = false; }); } }
       } else run.clock += DT;
     }
     const raw = open() ? { throttle: 0, steer: 0, turbo: false } : readInput();
@@ -383,29 +379,32 @@
     fuel = clamp(fuel + (turboOn ? -38 : 14) * DT, 0, 100); if (fuel <= 0) spent = true;
     me.steer += (raw.steer - me.steer) * Math.min(DT * 9, 1);
     for (const t of [me, ...others]) { t.p0.copy(t.b.p); t.q0.copy(t.b.q); }
-    P.step(me.b, { throttle: raw.throttle, steer: me.steer, turbo: turboOn, locked: me.locked }, myStats(), gravity(), DT, solids);
+    P.step(me.b, { throttle: raw.throttle, steer: me.steer, turbo: turboOn, locked: me.locked }, myStats(), gravity(), DT, venue);
     for (const t of others) {
-      const i = t.locked ? { throttle: 0, steer: 0, locked: true } : P.bot(t.b, track, t.skill, t.side); t.steer = i.steer;
-      P.step(t.b, i, cfg.trucks[t.id], gravity(), DT, solids);
+      const i = t.locked ? { throttle: 0, steer: 0, locked: true } : P.bot(t.b, venue.track, t.skill, t.side); t.steer = i.steer;
+      P.step(t.b, i, cfg.trucks[t.id], gravity(), DT, venue);
+      if (up(t.b) < 0.2 && t.b.v.length() < 25) { t.over = (t.over || 0) + DT; if (t.over > 1.5) { t.over = 0; warp(t, onTrack(venue.track.project(t.b.p.x, t.b.p.z).t, t.side)); } } else t.over = 0;
     }
     const all = [me, ...others];
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const hard = P.bump(all[i].b, all[j].b); if (i === 0 && hard > 12) { shake = Math.max(shake, 0.4); burst(700, 0.25, 0.6); } }
-    crushStep(DT, all); trickStep(DT);
+    carsStep(DT); trickStep(DT);
 
     const b = me.b;
+    if (b.hit > 16) { shake = Math.max(shake, clamp(b.hit / 70, 0, 1)); burst(600, 0.3, clamp(b.hit / 60, 0.2, 0.9)); }
     if (b.impact > 14) {
       shake = Math.max(shake, clamp(b.impact / 60, 0, 1.3)); burst(320, 0.35, clamp(b.impact / 50, 0.2, 1));
-      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; puff(V(b.p.x + Math.cos(a) * 6, b.p.y - 5, b.p.z + Math.sin(a) * 6), V(Math.cos(a) * 14, 3, Math.sin(a) * 14), 4.5, 0.7, '#e4c79c'); }
+      for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; puff(V(b.p.x + Math.cos(a) * 6, b.p.y - 5, b.p.z + Math.sin(a) * 6), V(Math.cos(a) * 18, 4, Math.sin(a) * 18), 5.5, 0.8, place.mood.dirt[1]); }
     }
-    upside = V(0, 1, 0).applyQuaternion(b.q).y < 0.3 && b.v.length() < 25 ? upside + DT : 0;
-    if (upside > 1.3 || b.p.y < -10) rescue();
+    upside = up(b) < 0.3 && b.v.length() < 25 ? upside + DT : 0;
+    if (upside > 1.3 || venue.wall(b.p.x, b.p.z).d < -4) rescue();
 
     if (!run || run.wait > 0) return;
     if (run.key === 'race') return raceStep(DT);
+    if (run.key === 'stunt') return;
     if (run.key === 'jump') {
-      const p = b.p, was = me.p0.x;
-      if (!run.fly && was <= cfg.jumpLip && p.x > cfg.jumpLip) { if (p.y > cfg.jumpHeight && Math.abs(p.z - cfg.laneZ) < 24) run.fly = true; else say('toast', 'Suba pela rampa! R volta ao começo.', 3); }
-      if (run.fly) { run.score = clamp(Math.floor((p.x - cfg.jumpLip) / 3 * 10) / 10, 0, 200); if (p.x > cfg.jumpLip + 12 && (b.grounded || b.scrape) && !run.done) run.done = 1.2; }
+      const p = b.p, was = me.p0.x, lip = venue.lip;
+      if (!run.fly && was <= lip && p.x > lip) { if (p.y > 34) { run.fly = true; blaze = 3; } else say('toast', 'Suba pela rampa! R volta ao começo.', 3); }
+      if (run.fly) { run.score = clamp(Math.floor((p.x - lip) / 3 * 10) / 10, 0, 200); if (p.x > lip + 14 && (b.grounded || b.scrape) && !run.done) run.done = 1.4; }
       if (run.done) { run.score = run.landed ??= run.score; run.done -= DT; if (run.done <= 0) return endChallenge(); return; }
     }
     if (run.clock >= cfg.challenges[run.key].seconds && !run.fly) endChallenge();
@@ -417,13 +416,15 @@
     t.g.position.lerpVectors(t.p0, b.p, alpha); t.g.quaternion.slerpQuaternions(t.q0, b.q, alpha);
     const speed = b.speed || 0, a = b.angle || 0;
     t.roll = (t.roll - speed / P.R * dt) % (Math.PI * 2);
-    t.wheels.forEach((w, i) => { const h = P.HUBS[i]; w.position.y += (h.y - b.lengths[i] - w.position.y) * Math.min(dt * 25, 1); w.rotation.set(t.roll, i < 2 ? -a : a * 0.6, 0); });
+    // Subir é na hora, para a roda nunca aparecer dentro da terra; descer é macio
+    t.wheels.forEach((w, i) => { const h = P.HUBS[i], y = h.y - b.lengths[i]; w.position.y = y > w.position.y ? y : lerp(w.position.y, y, Math.min(dt * 25, 1)); w.rotation.set(t.roll, i < 2 ? -a : a * 0.6, 0); });
+    t.axles.forEach((x, i) => { const l = t.wheels[i * 2].position.y, r = t.wheels[i * 2 + 1].position.y; x.position.y = (l + r) / 2; x.rotation.z = Math.atan2(r - l, 10); });
     const jolt = b.v.clone().sub(t.oldV).applyQuaternion(b.q.clone().conjugate()); t.oldV.copy(b.v);
-    t.wobble.x -= jolt.x * 0.03; t.wobble.y -= jolt.y * 0.03; t.wobble.multiplyScalar(Math.max(1 - dt * 7, 0)).clampLength(0, 0.45);
+    t.wobble.x -= jolt.x * 0.03; t.wobble.y -= jolt.y * 0.03; t.wobble.z = 0; t.wobble.multiplyScalar(Math.max(1 - dt * 7, 0)).clampLength(0, 0.45);
     t.pupils.position.copy(t.wobble);
-    if (b.grounded && Math.abs(speed) > 18 && Math.random() < dt * Math.abs(speed) * 0.22) {
-      const side = Math.random() < 0.5 ? -5 : 5, p = V(side, -4.6, 7).applyQuaternion(b.q).add(b.p);
-      puff(p, V((Math.random() - 0.5) * 6, 3 + Math.random() * 4, (Math.random() - 0.5) * 6), 2.6 + Math.random() * 2.4, 0.75, '#dcbc90');
+    if (b.grounded && Math.abs(speed) > 14 && Math.random() < dt * Math.abs(speed) * 0.3) {
+      const p = V(Math.random() < 0.5 ? -5 : 5, -4.6, 7).applyQuaternion(b.q).add(b.p);
+      puff(p, V(rand(-4, 4), rand(4, 9), rand(-4, 4)), rand(3, 6), 0.8, place.mood.dirt[Math.random() < 0.5 ? 0 : 1]);
     }
   }
   const camLook = V(0, 0, -1), camPos = V(), focus = V();
@@ -432,10 +433,12 @@
     dir.y = 0; if (dir.lengthSq() < 0.05) dir.copy(camLook); dir.normalize();
     if (!camReady) camLook.copy(dir); else camLook.lerp(dir, 1 - Math.exp(-5 * dt)).normalize();
     focus.copy(me.g.position); focus.y += 5;
-    const far = (27 + speed * 0.05) * tune.camera, y = focus.y + 9 * tune.camera;
+    const far = (28 + speed * 0.05) * tune.camera, y = focus.y + 9.5 * tune.camera;
     camPos.set(focus.x - camLook.x * far, camReady ? camPos.y + (y - camPos.y) * (1 - Math.exp(-9 * dt)) : y, focus.z - camLook.z * far); camReady = true;
-    const ray = camPos.clone().sub(focus), hit = P.raycast(focus, ray, solids);
-    camera.position.copy(hit ? hit.p.add(hit.n) : camPos);
+    // Não entra no muro nem na terra
+    const w = venue.wall(camPos.x, camPos.z); if (w.d < 3) { camPos.x += w.x * (3 - w.d); camPos.z += w.z * (3 - w.d); }
+    camPos.y = Math.max(camPos.y, venue.height(camPos.x, camPos.z) + 5, venue.height((camPos.x + focus.x) / 2, (camPos.z + focus.z) / 2) + 4);
+    camera.position.copy(camPos);
     shake = Math.max(shake - dt * 3.5, 0);
     camera.lookAt(focus.clone().addScaledVector(camLook, 10));
     if (!calm) { const t = performance.now() * 0.038; camera.translateX(Math.sin(t) * shake * 0.7); camera.translateY(Math.cos(t * 1.3) * shake * 0.7); }
@@ -443,7 +446,7 @@
     camera.fov += (fov - camera.fov) * Math.min(dt * 6, 1); camera.updateProjectionMatrix();
   }
 
-  const mapCtx = $('map').getContext('2d'), mx = x => 120 + x * 0.27, mz = z => 104 + z * 0.3;
+  const mapCtx = $('map').getContext('2d'), mx = x => 120 + x * 0.32, mz = z => 104 + z * 0.42;
   function hud() {
     $('menu').hidden = !!run || open();
     $('speed').textContent = Math.round(me.b.v.length() * 1.1) + ' km/h'; $('fuel').firstChild.style.transform = `scaleX(${fuel / 100})`;
@@ -451,22 +454,14 @@
     const mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
     if (run.key === 'race') {
       $('score').textContent = `${run.place || 4}º de ${cfg.race.grid}, volta ${Math.min(run.me.lap, cfg.race.laps)}/${cfg.race.laps}`; $('clock').textContent = mmss(run.clock);
-      const c = mapCtx; c.clearRect(0, 0, 240, 208); c.beginPath(); cfg.samples.forEach(([x, z], i) => c[i ? 'lineTo' : 'moveTo'](mx(x), mz(z))); c.closePath(); c.lineWidth = 9; c.strokeStyle = '#c4986a'; c.stroke();
-      for (const r of run.all) { c.beginPath(); c.arc(mx(r.t.b.p.x), mz(r.t.b.p.z), r === run.me ? 10 : 7, 0, 7); c.fillStyle = r === run.me ? '#f8c858' : cfg.trucks[r.t.id].color; c.fill(); c.lineWidth = 3; c.strokeStyle = '#faf0dc'; c.stroke(); }
-      const g = track.pose(track.gates[run.me.gate], 0, 0).p, s = V(g.x, 20, g.z).project(camera), behind = s.z > 1;
+      const c = mapCtx; c.clearRect(0, 0, 240, 208); c.beginPath(); venue.track.points.forEach(([x, z], i) => c[i ? 'lineTo' : 'moveTo'](mx(x), mz(z))); c.closePath(); c.lineWidth = 13; c.strokeStyle = '#e08c4e'; c.stroke();
+      c.beginPath(); c.moveTo(mx(0), mz(50)); c.lineTo(mx(0), mz(-50)); c.lineWidth = 6; c.strokeStyle = '#c9a06a'; c.stroke();
+      for (const r of run.all) { c.beginPath(); c.arc(mx(r.t.b.p.x), mz(r.t.b.p.z), r === run.me ? 10 : 7, 0, 7); c.fillStyle = r === run.me ? '#ffc83d' : cfg.trucks[r.t.id].color; c.fill(); c.lineWidth = 3; c.strokeStyle = '#f3ead6'; c.stroke(); }
+      const g = venue.track.pose(venue.gates[run.me.gate], 0, 0).p, s = V(g.x, 20, g.z).project(camera), behind = s.z > 1;
       const x = clamp((behind ? -s.x : s.x) * 0.5 + 0.5, 0.08, 0.92) * innerWidth, y = behind ? innerHeight * 0.6 : clamp(-s.y * 0.5 + 0.5, 0.24, 0.7) * innerHeight;
       $('arrow').style.transform = `translate(${x}px,${y}px)`; $('arrow').textContent = `${Math.round(Math.hypot(g.x - me.b.p.x, g.z - me.b.p.z) / 3)} m ${behind ? '↓' : '▼'}`;
-    } else {
-      const c = cfg.challenges[run.key]; $('score').textContent = `${String(run.score).replace('.', ',')} ${c.unit}`; $('clock').textContent = mmss(Math.max(Math.ceil(c.seconds - run.clock), 0));
-    }
-  }
-
-  const fanList = Object.values(fans);
-  function cheer() {
-    if (calm || camera.position.length() > 300) return;
-    const t = performance.now() * 0.006, touched = new Set();
-    fanList.forEach((f, i) => { const y = Math.abs(Math.sin(t + i * 1.7)) * 1.1; for (const p of f) { tmpM.copy(p.m); tmpM.elements[13] += y; p.mesh.setMatrixAt(p.i, tmpM); touched.add(p.mesh); } });
-    touched.forEach(m => { m.instanceMatrix.needsUpdate = true; });
+    } else if (run.key === 'stunt') { $('score').textContent = `${run.last || 0} pontos`; $('clock').textContent = `Recorde ${save.best.stunt || 0}`; }
+    else { const c = cfg.challenges[run.key]; $('score').textContent = `${num(run.score)} ${run.score === 1 && c.unit === 'pontos' ? 'ponto' : c.unit}`; $('clock').textContent = mmss(Math.max(Math.ceil(c.seconds - run.clock), 0)); }
   }
 
   function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -474,29 +469,33 @@
   let last = performance.now(), bank = 0, frame = 0, slow = 0;
   function loop(now) {
     requestAnimationFrame(loop);
-    const real = (now - last) / 1000, dt = Math.min(real, 0.1); last = now; frame++;
+    const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; frame++;
     // Aparelho lento: baixa a resolução e depois desliga as sombras.
     if (real < 0.5 && document.hasFocus()) { slow = lerp(slow, real, 0.03); if (frame > 120 && slow > 0.027) { slow = 0.016; frame = 0; if (ratio > 1) { ratio = Math.max(ratio * 0.75, 1); renderer.setPixelRatio(ratio); size(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; } } }
+    Scenery.clock.value = calm ? 0 : now / 1000; Scenery.party.value = calm ? 0 : lerp(Scenery.party.value, blaze ? 2 : 0.7, dt * 4);
     if (mode === 'title') {
       const a = calm ? 0 : Math.sin(now * 0.0003) * 0.5, wide = clamp(1.5 / camera.aspect, 1, 2.6);
-      camera.fov = 52; camera.updateProjectionMatrix(); camera.position.set(Math.sin(a) * 58 * wide, 12 + wide * 3, 95 - Math.cos(a) * 58 * wide); camera.lookAt(0, 8, 95); focus.set(0, 5, 97);
+      camera.fov = 52; camera.updateProjectionMatrix(); camera.position.set(Math.sin(a) * 58 * wide, 13 + wide * 3, 108 - Math.cos(a) * 58 * wide); camera.lookAt(0, 9, 108); focus.set(0, 5, 108);
       show.forEach((t, i) => { t.b.lengths = t.b.lengths.map(() => 1.4 + Math.sin(now * 0.02 + i) * 0.02); draw(t, 1, dt); t.pupils.position.set(Math.sin(now * 0.002 + i) * 0.3, Math.cos(now * 0.003 + i) * 0.2, 0); });
     } else {
       bank += dt; let n = 0;
       while (bank >= DT && n++ < 6) { step(); bank -= DT; } if (n >= 6) bank = 0;
       for (const t of [me, ...others]) draw(t, bank / DT, dt);
-      if (turboOn) for (const s of [-2.4, 2.4]) puff(V(s, 6.4, 7).applyQuaternion(me.b.q).add(me.g.position), V(0, 7, 13).applyQuaternion(me.b.q).add(me.b.v.clone().multiplyScalar(0.8)), 2.2, 0.28, Math.random() < 0.5 ? '#f8c858' : '#ee6a44');
-      follow(dt); hud(); drawCars(dt);
+      if (turboOn) for (const s of [-3, 3]) fire.add(V(s, 6.8, 4).applyQuaternion(me.b.q).add(me.g.position), V(0, 9, 13).applyQuaternion(me.b.q).add(me.b.v.clone().multiplyScalar(0.8)), 2.6, 0.28, HOT[Math.floor(rand(1, 5))]);
+      follow(dt); hud(); drawCars(now);
       if (audio) {
         const t = audio.ctx.currentTime, v = Math.abs(me.b.speed || 0), gear = v % 38 / 38, f = 38 + v * 0.25 + gear * 34 + (me.b.grounded ? 0 : 26) + (turboOn ? 18 : 0);
         audio.osc[0].frequency.setTargetAtTime(f, t, 0.05); audio.osc[1].frequency.setTargetAtTime(f / 2, t, 0.05); audio.filter.frequency.setTargetAtTime(220 + v * 5, t, 0.08);
         audio.engine.gain.setTargetAtTime(0.16 + v / 1100, t, 0.1); audio.wind.gain.setTargetAtTime(turboOn ? 0.22 : v > 80 ? 0.04 : 0, t, 0.08);
       }
     }
-    movePuffs(dt); if (frame % 3 === 0) cheer();
-    sun.target.position.copy(focus); sun.position.set(focus.x + 80, focus.y + 150, focus.z + 70);
+    jets(dt, now); dust.move(dt); fire.move(dt); scrap.move(dt, true); tires.move(dt, true);
+    place.sky.position.set(camera.position.x, 0, camera.position.z);
+    sun.target.position.copy(focus); sun.position.copy(focus).add(sunFrom);
     renderer.render(scene, camera);
   }
+  // Montar um lugar novo leva um instante: avisa antes.
+  function load(then) { if (load.busy) return; load.busy = true; hush(); $('result').hidden = true; say('count', 'Carregando', 5); requestAnimationFrame(() => setTimeout(() => { load.busy = false; say('count', '', 0); then(); last = performance.now(); }, 30)); }
 
   // ---------------------------------------------------------------- telas
   function garage() {
@@ -521,21 +520,21 @@
     const text = `Ajustes (${cfg.trucks[me.id].label}): ` + KNOBS.map(([k, n]) => `${n} ${Math.round(tune[k] * 100)}%`).join(', ');
     try { await navigator.clipboard.writeText(text); say('toast', 'Copiado! Cole no chat.', 2.5); } catch (e) { say('toast', text, 12); }
   };
-  document.querySelectorAll('[data-play]').forEach(b => { b.onclick = () => play(b.dataset.play); });
+  document.querySelectorAll('[data-play]').forEach(b => { b.onclick = () => load(() => play(b.dataset.play)); });
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => { b.closest('.modal').hidden = true; }; });
   $('openGarage').onclick = () => { release(); $('tune').hidden = true; garage(); hush(); $('garage').hidden = false; };
   $('openTune').onclick = () => { release(); $('garage').hidden = true; sliders(); hush(); $('tune').hidden = false; };
-  $('close').onclick = () => { $('result').hidden = true; };
-  $('quit').onclick = () => { clearRun(); store(); };
+  $('close').onclick = () => { $('result').hidden = true; load(lobby); };
+  $('quit').onclick = () => { store(); load(lobby); };
   $('flip').onclick = rescue;
   const muteLook = () => { $('mute').textContent = save.mute ? 'Mudo' : 'Som'; $('mute').setAttribute('aria-pressed', save.mute); };
   $('mute').onclick = () => { save.mute = !save.mute; if (audio) audio.out.gain.value = save.mute ? 0 : 0.5; store(); muteLook(); };
   document.addEventListener('visibilitychange', () => { release(); store(); if (audio) document.hidden ? audio.ctx.suspend() : audio.ctx.resume(); });
   $('start').onclick = () => {
-    wake(); show.forEach(discard); $('title').hidden = true; $('hud').hidden = false; me = makeTruck(save.truck, home); setMode('free'); $('start').blur();
+    wake(); show.forEach(discard); $('title').hidden = true; $('hud').hidden = false; me = makeTruck(save.truck, venue.home); setMode('free'); $('start').blur();
     say('toast', 'Passeie à vontade ou escolha um desafio.', 4);
   };
   store(); muteLook(); $('start').textContent = 'Jogar'; $('start').disabled = false;
   requestAnimationFrame(loop);
-  if (location.hash === '#teste') window.jogo = { get me() { return me; }, get run() { return run; }, others, track, play, step, save, warp, carList };
+  if (location.hash === '#teste') window.jogo = { get me() { return me; }, get run() { return run; }, get venue() { return venue; }, others, cars, play, step, save, warp, explode, go, lobby, camera, renderer };
 })().catch(e => { console.error(e); const s = document.getElementById('start'); s.textContent = 'Algo quebrou. Recarregue'; });

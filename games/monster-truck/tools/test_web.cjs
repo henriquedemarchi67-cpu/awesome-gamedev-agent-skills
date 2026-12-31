@@ -1,28 +1,48 @@
-// Compara a física do navegador com tools/simulate. Rode: node tools/test_web.cjs <pasta do three>
-const fs = require('fs'), path = require('path');
+// Testa a física da versão de navegador, sem tela. Rode: node tools/test_web.cjs <caminho do three.cjs>
+const path = require('path');
 global.THREE = require(process.argv[2] || 'three');
-const web = f => path.join(__dirname, '../web', f), json = f => JSON.parse(fs.readFileSync(web(f)));
-const P = require(web('physics.js')), cfg = json('config.json'), track = P.course(cfg);
-const solids = json('world.json').filter(r => r.h).map(r => { const s = P.solid(r); if (r.n === 'Lataria') { s.h[1] = 0.65; s.y = 0.65; } return s; });
+const web = f => require(path.join(__dirname, '../web', f));
+const S = web('settings.js'), P = web('physics.js'), T = web('terrain.js');
 let bad = 0; const check = (ok, m) => { console.log((ok ? 'ok    ' : 'FALHA ') + m); if (!ok) bad++; };
-const DT = 1 / 60, G = cfg.gravity, V = (x, y, z) => new THREE.Vector3(x, y, z), up = b => V(0, 1, 0).applyQuaternion(b.q).y;
-let b = P.body(V(0, 7, 95), 0);
-for (let i = 0; i < 240; i++) P.step(b, { throttle: 0, steer: 0 }, cfg.trucks.Trovao, G, DT, solids);
-check(Math.abs(b.p.y - 5.6) < 0.3 && b.v.length() < 0.3, `assenta em y=${b.p.y.toFixed(2)}`);
-for (const [id, skill, expected] of [['Trovao', 0.8, 52.5], ['Dino', 1, 42.3]]) {
-  const s = track.pose(-20, 0, 7); b = P.body(s.p, s.yaw);
-  let gone = 0, last = track.length - 20, t = 0;
-  while (gone < track.length * 2 + 20 && t < 120) {
-    P.step(b, P.bot(b, track, skill, 0), cfg.trucks[id], G, DT, solids); t += DT;
-    const d = track.project(b.p), L = track.length; gone += ((d - last + L * 1.5) % L) - L / 2; last = d;
+const DT = 1 / 60, V = (x, y, z) => new THREE.Vector3(x, y, z), up = b => V(0, 1, 0).applyQuaternion(b.q).y;
+const go = (b, i, v, id = 'Trovao') => P.step(b, { throttle: 0, steer: 0, turbo: false, locked: false, ...i }, S.trucks[id], S.gravity, DT, v);
+// Quanto a roda entrou no chão ou na parede
+function sunk(b, v) {
+  let worst = 0; const f = V(0, 0, -1).applyQuaternion(b.q), r = V(1, 0, 0).applyQuaternion(b.q);
+  P.HUBS.forEach((h, i) => {
+    const c = V(h.x, h.y - b.lengths[i], h.z).applyQuaternion(b.q).add(b.p), w = v.wall(c.x, c.z);
+    worst = Math.max(worst, P.R * Math.abs(w.x * f.x + w.z * f.z) + 1.6 * Math.abs(w.x * r.x + w.z * r.z) - w.d);
+    for (let a = 0; a < 12; a++) { const q = V(0, -Math.cos(a / 12 * 6.283), Math.sin(a / 12 * 6.283)).multiplyScalar(P.R).applyQuaternion(b.q).add(c); worst = Math.max(worst, v.height(q.x, q.z) - q.y); }
+  });
+  return worst;
+}
+for (const name of ['show', 'race', 'jump', 'stunt']) {
+  const t0 = Date.now(), v = T.get(name), ms = Date.now() - t0, b = P.body(v.home.p, v.home.yaw);
+  for (let i = 0; i < 240; i++) go(b, {}, v);
+  check(b.v.length() < 0.5 && up(b) > 0.95, `${name}: assenta parado (terreno em ${ms} ms)`);
+}
+// Bate em tudo a toda velocidade, por todos os ângulos
+for (const name of ['show', 'stunt', 'race']) {
+  const v = T.get(name); let worst = 0, sum = 0, n = 0, out = 0;
+  for (let a = 0; a < 16; a++) {
+    const b = P.body(v.home.p, a / 16 * Math.PI * 2);
+    for (let i = 0; i < 420; i++) { go(b, { throttle: 1, turbo: true, steer: Math.sin(i / 50 + a) * 0.4 }, v); if (up(b) < 0.5) continue; const s = sunk(b, v); worst = Math.max(worst, s); sum += Math.max(s, 0); n++; if (v.wall(b.p.x, b.p.z).d < 0) out++; }
   }
-  check(Math.abs(t - expected) < 3, `corrida ${id}: ${t.toFixed(1)} s (Roblox simulado: ${expected} s)`);
+  check(out === 0 && sum / n < 0.25, `${name}: rodas encostam (média ${(sum / n).toFixed(2)}, pior ${worst.toFixed(2)} studs para dentro), fora da arena ${out}`);
 }
-for (const [id, expected] of [['Trovao', 50.9], ['Dino', 69.4]]) {
-  b = P.body(V(cfg.jumpStart, 6, cfg.laneZ), -Math.PI / 2);
-  let m = 0;
-  for (let i = 0; i < 1200 && !m; i++) { P.step(b, { throttle: 1, steer: 0, turbo: b.p.x > -300 }, cfg.trucks[id], G, DT, solids); if (b.p.x > cfg.jumpLip + 12 && b.grounded) m = (b.p.x - cfg.jumpLip) / 3; }
-  for (let i = 0; i < 120; i++) P.step(b, { throttle: 0, steer: 0 }, cfg.trucks[id], G, DT, solids);
-  check(Math.abs(m - expected) < 3 && up(b) > 0.8, `salto ${id}: ${m.toFixed(1)} m (Roblox simulado: ${expected} m)`);
+{ const v = T.get('show'), b = P.body(V(0, 6, 110), Math.PI); let w = 0; for (let i = 0; i < 300; i++) { go(b, { throttle: 1 }, v); w = Math.max(w, sunk(b, v)); } check(w < 1 && up(b) > 0.9, `acelerar contra a parede: entra no máximo ${w.toFixed(2)}, de pé`); }
+{ const v = T.get('race'), t = v.track; console.log('volta:', Math.round(t.length), 'portões:', v.gates.length);
+  for (const [id, skill, side] of [['Trovao', 0.8, -14], ['Trovao', 0.98, 14], ['Dino', 0.9, 0], ['Dino', 1, 0]]) {
+    const s = t.pose(-20, side, 7), b = P.body(s.p, s.yaw); let gone = 0, last = t.length - 20, time = 0, wide = 0, flip = 0, air = 0;
+    while (gone < t.length * 2 + 20 && time < 200) { go(b, P.bot(b, t, skill, side), v, id); time += DT; const q = t.project(b.p.x, b.p.z), L = t.length; gone += ((q.t - last + L * 1.5) % L) - L / 2; last = q.t; wide = Math.max(wide, Math.abs(q.s)); if (up(b) < 0.2) flip += DT; if (!b.grounded) air += DT; if (flip > 3) { console.log('  capotou em', b.p.toArray().map(Math.round)); break; } }
+    check(time < 200 && flip < 1, `corrida ${id} ${skill}: ${time.toFixed(1)} s, desvio ${wide.toFixed(0)}, no ar ${air.toFixed(1)} s, capotado ${flip.toFixed(1)} s`);
+  } }
+for (const id of S.order) for (const turbo of [false, true]) {
+  const v = T.get('jump'), b = P.body(v.home.p, v.home.yaw); let m = 0;
+  for (let i = 0; i < 1500 && !m; i++) { go(b, { throttle: 1, turbo: turbo && b.p.x > -330 }, v, id); if (b.p.x > v.lip + 16 && (b.grounded || b.scrape)) m = (b.p.x - v.lip) / 3; }
+  for (let i = 0; i < 150; i++) go(b, {}, v, id);
+  check(m > 0 && up(b) > 0.8, `salto ${id}${turbo ? ' com turbo' : ''}: ${m.toFixed(1)} m`);
 }
+{ let best = 0; const v = T.get('stunt'); for (let hold = 0.4; hold < 2.2; hold += 0.1) { const b = P.body(v.home.p, v.home.yaw); let air = 0, turn = 0; for (let i = 0; i < 600; i++) { go(b, { throttle: air > 0 && air < hold ? -1 : air ? 0 : 1, turbo: !air }, v); if (!b.grounded && b.p.x > -30) { air += DT; turn += b.w.clone().applyQuaternion(b.q.clone().conjugate()).x * DT; } } if (up(b) > 0.8) best = Math.max(best, turn / 6.283); } check(best > 0.8, `mortal no treino: ${best.toFixed(2)} volta e pousa de pé`); }
+{ const v = T.get('show'); let worst = 0; for (const roll of [1.57, -1.57, 2.6]) { const b = P.body(V(40, 9, 90), 0); b.q.setFromAxisAngle(V(0, 0, 1), roll); for (let i = 0; i < 180; i++) { go(b, {}, v); if (i > 60) worst = Math.max(worst, sunk(b, v)); } } check(worst < 0.8, `tombado de lado: rodas entram no máximo ${worst.toFixed(2)}`); }
 process.exit(bad ? 1 : 0);
