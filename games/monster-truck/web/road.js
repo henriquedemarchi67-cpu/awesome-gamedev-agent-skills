@@ -53,6 +53,14 @@ const makeRoad = (id, diff = 0) => {
     for (let i = 0; i < N; i++) { point(i * DS, sg * ext[k][i], p); r[i] = natural(p.x, p.z) - Y[i]; }
     for (let i = 0; i < N; i++) { let t = 0; for (let j = -4; j <= 4; j++) t += r[clamp(i + j, 0, N - 1)]; rise[k][i] = t / 9; }
   }
+  // Em campo aberto a estrada corre rebaixada, com barranco dos dois lados. Uma pista pode pedir mais: corredor entre paredes de neve
+  const SINK = F64(); {
+    const a = F64(), soft = (r, i) => 1 - ease((r[i] / M - 2.5) / 4) - ease((-r[i] / M - 1.5) / 4), S = T.sink || [1.5, 1.5];
+    for (let i = 0; i < N; i++) { const k = ease((Math.min(soft(rise[0], i), soft(rise[1], i)) - 0.35) / 0.5), deep = S[2] ? ease((wave(i * 2.5 / S[2], 41) - 0.38) / 0.2) : 1; a[i] = k * lerp(S[0], S[1], deep) * M; }
+    for (let n = 0; n < 2; n++) { const b = a.slice(); let t = 0; const R = 9; for (let i = -R; i < N; i++) { t += b[clamp(i + R, 0, N - 1)] - (i > 0 ? b[Math.max(i - R - 1, 0)] : 0); if (i >= 0) a[i] = t / (2 * R + 1); if (i < 0) continue; } }
+    for (let i = 0; i < N; i++) { SINK[i] = a[i]; Y[i] -= a[i]; rise[0][i] += a[i]; rise[1][i] += a[i]; }
+  }
+  const sunk = s => mix(SINK, s);
   const extent = (s, sg) => mix(ext[sg > 0 ? 1 : 0], s), climb = (s, sg) => mix(rise[sg > 0 ? 1 : 0], s);
   const wallness = (s, sg) => ease((climb(s, sg) / M - 2.5) / 4), dropness = (s, sg) => ease((-climb(s, sg) / M - 1.5) / 4);
 
@@ -127,9 +135,9 @@ const makeRoad = (id, diff = 0) => {
   const wallU = (s, h, sg = sd(s)) => Math.min(half(s, sg) + 0.5 + talus(s) * (1 - (1 - Math.min(h / talus(s), 1)) ** 1.6) + h * 0.15 + Math.max(0, bulge(s, h) * ease(h / (5 * M)) + 0.5 * M * ease(h / (2 * M))), extent(s, sg) - 1.5 * M);
   // Altura da encosta fora da estrada, o = distância depois da beira; serve à física e às plantas
   function flank(s, sg, o) {
-    const y = level(s), w = half(s, sg), e = Math.max(extent(s, sg) - w, M), r = climb(s, sg), t = clamp(o / e, 0, 1), base = y - sg * w * tilt(s), kw = wallness(s, sg), kd = dropness(s, sg), over = Math.max(o - e, 0);
-    const soft = base + lerp(0, r, t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
-    return lerp(lerp(soft, up, kw), down, kd) + (over ? 0 : 0);
+    const y = level(s), w = half(s, sg), e = Math.max(extent(s, sg) - w, M), r = climb(s, sg), t = clamp(o / e, 0, 1), base = y - sg * w * tilt(s), kw = wallness(s, sg), kd = dropness(s, sg);
+    const bank = sunk(s) * 0.96, bq = 0.3 * M + bank * 3.1, soft = base + (o < bq ? bank * ease(o / bq) : lerp(bank, r, clamp((o - bq) / Math.max(e - bq, M), 0, 1))), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
+    return lerp(lerp(soft, up, kw), down, kd);
   }
   // Perfil de lado a lado usado pela física e pela malha
   function profile(s, u) {
@@ -152,6 +160,8 @@ const makeRoad = (id, diff = 0) => {
     const p = locate(x, z), s = p.s, u = p.u, g = u < 0 ? -1 : 1, h = profile(s, u), o = Math.abs(u) - extent(s, g); if (o <= 0) return h;
     return lerp(h, natural(x, z), ease(Math.min(o / (2 * M), 1)) * (1 - wallness(s, g)));
   };
+  // Nível Fácil: blocos na beira do abismo, menos junto dos buracos e das pontes
+  const rail = (s, sg) => !!L.rail && dropness(s, sg) > 0.3 && !gaps.some(g => s > g.a - 3 * M && s < g.b + 2 * M) && !bridges.some(g => s > g.a - 0.5 * M && s < g.b + 0.5 * M);
   const wallHit = { d: 99, x: 0, z: 0 };
   const physics = {
     solids: [],
@@ -165,13 +175,13 @@ const makeRoad = (id, diff = 0) => {
     // Paredão dos dois lados, onde houver, e a beirada de lá do buraco, para quem pula curto
     wall(x, z, y) {
       const p = locate(x, z), s = p.s, u = p.u, tx = mix(TXs, s), tz = mix(TZs, s), g0 = u < 0 ? -1 : 1; wallHit.d = 99;
-      for (const sg of [g0, -g0]) { const d = half(s, sg) - u * sg; if (d > wallHit.d || d < -2 * M || wallness(s, sg) < 0.1 || (wallness(s, sg) < 0.5 && crest(s, sg) < 1.5 * M)) continue; if (y !== undefined && y > level(s) + Math.max(crest(s, sg), 2 * M)) continue; wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; } // barranco baixo não é parede: o caminhão sobe
+      for (const sg of [g0, -g0]) { const d = half(s, sg) - u * sg; if (d < wallHit.d && d > -1.6 * M && rail(s, sg) && (y === undefined || y < level(s) + 2.6 * M)) { wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; continue; } if (d > wallHit.d || d < -2 * M || wallness(s, sg) < 0.1 || (wallness(s, sg) < 0.5 && crest(s, sg) < 1.5 * M)) continue; if (y !== undefined && y > level(s) + Math.max(crest(s, sg), 2 * M)) continue; wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; } // barranco baixo não é parede: o caminhão sobe
       if (y !== undefined) for (const g of gaps) if (s > g.a + g.w * 0.5 && s < g.b + 6 * M && y < level(g.b) - u * tilt(g.b) - 2.6) { const d = g.b - s; if (d < wallHit.d) { wallHit.d = d; wallHit.x = -tx; wallHit.z = -tz; } }
       return wallHit;
     },
     roof: covers.length ? (x, z) => { const p = locate(x, z); return roofAt(p.s, p.u); } : null,
   };
-  return { id, diff, track: T, hard: L, M, DS, N, LENGTH, W, VERGE, FLANK, BASE, stages, gaps, slides, falls, buses, rocks, bridges, humps, covers, pillars, covered, roofAt, sway, gapAt, bridgeAt, left, right, half, side, sd, extent, climb, wallness, dropness, crest, bulge, talus, wallU, flank, level, tilt, bend, profile, locate, point, heading, pose, natural, physics, wave, hash, ease, X, Z, TXs, TZs, near, far, cell, west, north, fcell, fwest, altitude: y => y / M + BASE };
+  return { id, diff, track: T, hard: L, M, DS, N, LENGTH, W, VERGE, FLANK, BASE, stages, gaps, slides, falls, buses, rocks, bridges, humps, covers, pillars, covered, roofAt, sway, gapAt, bridgeAt, left, right, half, side, sd, extent, climb, sunk, rail, wallness, dropness, crest, bulge, talus, wallU, flank, level, tilt, bend, profile, locate, point, heading, pose, natural, physics, wave, hash, ease, X, Z, TXs, TZs, near, far, cell, west, north, fcell, fwest, altitude: y => y / M + BASE };
 };
 // Só o traçado, em metros, para desenhar o mapa de uma pista que ainda não foi montada
 const routeOf = id => { const s = atob(TrackData[id].route), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); const q = new Uint16Array(a.buffer), o = []; for (let i = 0; i < q.length; i += 3) o.push([(q[i] - 32768) / 4, (q[i + 1] - 32768) / 4, q[i + 2] / 10]); return o; };

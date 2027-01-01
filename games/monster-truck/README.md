@@ -28,18 +28,17 @@ também *Enable Studio Access to API Services* em um jogo de teste.
 
 ## Versão de navegador
 
-`web/` é outro jogo por enquanto: cinco estradas extremas, em vez do estádio. O Roblox ainda tem o mapa, a
+`web/` é outro jogo por enquanto: quatro estradas extremas, em vez do estádio. O Roblox ainda tem o mapa, a
 física e os modos antigos; a adaptação vem depois que esta versão for aprovada.
 
 | Pista | Inspirada em | Clima e perigos próprios |
 |---|---|---|
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
 | Trilha das Fadas (10 km) | Fairy Meadows, Paquistão | sol e poeira, pontes de madeira que balançam, jipes |
-| Teto de Pedra (10 km) | Killar–Kishtwar, Índia | chuva, rocha por cima da pista, ônibus |
 | Túnel das Janelas (9 km) | Guoliang, China | noite, farol, túneis com janelas para o abismo |
 | Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
 
-Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Normal, Difícil ou Extremo) e
+Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Fácil, Normal, Difícil ou Extremo) e
 o trecho de saída. Os recordes são guardados por pista, dificuldade e trecho.
 
 Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a largura da pista, os buracos, as pontes,
@@ -55,14 +54,15 @@ e o resto segue a estrada da região.
 | `physics.js` | suspensão, pneus e batidas |
 | `terrain.js` | a serra: geometry clipmaps e texture splatting |
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
-| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; pedra, cascalho e mato vêm de fotos (`tools/build_photos.py`), o resto de `tools/build_textures.py` |
+| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
 | `game.js` | direção, quedas, trânsito, câmera, sons e telas |
 
-Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 2>` (estrutura) e, com mais um número, o piloto
-automático num trecho. As pistas são `morte`, `fadas`, `teto`, `janelas` e `curvas`. Para abrir, sirva `web/` por HTTP.
+Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 3>` (estrutura) e, com mais um número, o piloto
+automático num trecho. As pistas são `morte`, `fadas`, `janelas` e `curvas`. Para abrir, sirva `web/` por HTTP.
 
 **Texturas de foto (CC0, Poly Haven):** rock_face_03 (Dario Barresi e Rico Cilliers), mossy_rock (Rob Tuytel),
-rocky_trail (Amal Kumar) e leafy_grass (Charlotte Baglioni).
+rocky_trail (Amal Kumar), leafy_grass (Charlotte Baglioni), brown_mud_leaves_01, coast_sand_01 e snow_02.
+**Plantas:** EZ-Tree, de Daniel Greenheck (MIT). A licença está em `web/tex/LICENCAS.txt`.
 
 **Créditos dos dados, que precisam continuar visíveis no jogo:** estrada © colaboradores do OpenStreetMap
 (ODbL), via Overture Maps; relevo Terrain Tiles, no AWS Open Data; foto com dados Copernicus Sentinel modificados.
