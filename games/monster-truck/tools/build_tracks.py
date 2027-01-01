@@ -35,7 +35,7 @@ TRACKS = {
                  sat=[('43/S/FS', '20200909 20211014 20201019'), ('43/S/ES', '20200929')]),
     'janelas': dict(route=[('0f36a456-a60c-44e1-8e48-9e71ebf72f17', -1), ('83a62145-3679-4d8d-807b-f67f97651333', 1), ('a5270cdd-b278-4c99-a49f-580f57b3a28e', -1), ('d519149c-07de-48ed-a87c-72127e5364d0', -1), ('a362bbde-cdd8-4ace-aa56-02bfda708473', 1), ('eb04df25-0641-43e0-927e-7c7cff1fdd8e', -1)],
                     box=(113.55, 35.68, 113.66, 35.77), cell=7.0, margin=2000, radius=11, grade=(-.12, .09), side=0,
-                    drop=(70, 3.2), wall=(26, 2.2), fade=(150, 420), rough=(3, 13), drops=.8, talus=72, strata=1, seed=11,
+                    drop=(60, 2.3), wall=(26, 1.9), fade=(90, 300), rough=(3, 13), drops=.8, talus=72, strata=1, seed=11,
                     sat=[('49/S/GV', '20220601')]),
     'curvas': dict(route=[('1615488a-cd6c-4526-bba2-72ee8d67a222', 1), ('a2a750e9-efee-41c5-a960-cde5b174c3fe', 1), ('9e2b5e73-e9d8-459e-b0a6-5b22d560be6c', 1)], box=(40.15, 40.48, 40.32, 40.63), cut=(2600, 14600), cell=8.0, margin=2000, radius=12, grade=(-.105, .0), side=0,
                    drop=(15, .85), wall=(9, .7), fade=(130, 340), rough=(3, 15), drops=1.2, talus=47, strata=0, seed=13,
@@ -318,6 +318,7 @@ def build(tid):
         a = np.minimum(F, np.maximum(dn, np.minimum(floor + 4, lev - 18))); b = np.maximum(F, up); flat = np.clip(F, lev - e * .5, lev + e * .35)
         one = np.where(w < 0, flat + (a - flat) * np.clip(-w * 1.3, 0, 1), flat + (b - flat) * np.clip(w * 1.3, 0, 1)); f0, f1 = T['fade']; k = np.where(w < 0, ease((D - f0) / (f1 - f0)), ease((D - 40) / (f0 * 1.1 - 40))); one = one + (F - one) * k
         f = np.clip((D - 5) / np.maximum(D + D2 - 10, 1), 0, 1); two = lev + (alt[I2] - lev) * f; return one + (two - one) * ease((210 - D - D2) / 70)
+    beyond = ((I == 0) & ((GX - X[0]) * tx[0] + (GY - Y[0]) * ty[0] < -c)) | ((I == N - 1) & ((GX - X[-1]) * tx[-1] + (GY - Y[-1]) * ty[-1] > c)); blue = np.where(beyond, 255, np.clip(np.round(D * 4), 0, 255)).astype('u1')   # depois das pontas não há estrada
     F = B.copy(); roughness = np.clip(D / 70 - .25, 0, 1); roughness *= roughness * (3 - 2 * roughness)
     slope = np.hypot(*np.gradient(gaussian_filter(F, 30 / c), c)); ridge = 1 - 2 * np.abs(np.tanh(noise(F.shape, c, 60, 900, 2.1, rng) * .7)); fine = noise(F.shape, c, 2.2 * c, 220, 1.7, rng)
     amp = T['rough'][0] + T['rough'][1] * np.clip(slope, 0, 1.6); F += roughness * amp * (ridge * .9 + fine * .5)
@@ -341,7 +342,7 @@ def build(tid):
     # Arquivos
     def pack(h, path, blue=None):
         lo = math.floor(h.min()) - 1; sc = max((h.max() - lo + 1) / 65535, .125); v = np.round((h - lo) / sc).astype('u2'); b = np.zeros_like(v, 'u1') if blue is None else blue; Image.fromarray(np.stack([(v >> 8).astype('u1'), (v & 255).astype('u1'), b], -1)).save(path, optimize=True); return lo, sc
-    lo1, sc1 = pack(F, f'{OUT}/{tid}-h.png', np.clip(np.round(D * 4), 0, 255).astype('u1')); lo2, sc2 = pack(FF, f'{OUT}/{tid}-f.png')
+    lo1, sc1 = pack(F, f'{OUT}/{tid}-h.png', blue); lo2, sc2 = pack(FF, f'{OUT}/{tid}-f.png')
     veg = np.clip((zoom(nd, (ny / nd.shape[0], nx / nd.shape[1]), order=1) - .12) / .68, 0, 1); M = np.stack([veg, water, dep], -1); M = (M[::2, ::2] * 255).round().astype('u1'); Image.fromarray(M).save(f'{OUT}/{tid}-m.png', optimize=True)
     q = slice(None, None, 4); b64 = lambda a, d: base64.b64encode(np.asarray(a).astype(d).tobytes()).decode(); route = np.stack([X[q] * 4 + 32768, -Y[q] * 4 + 32768, alt[q] * 10], 1).round()
     open(f'{OUT}/{tid}.js', 'w').write('// Gerado por tools/build_tracks.py. Traçado: © colaboradores do OpenStreetMap (ODbL). Relevo: Terrain Tiles (AWS).\n'

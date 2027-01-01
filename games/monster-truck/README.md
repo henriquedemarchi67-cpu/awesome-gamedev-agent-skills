@@ -39,6 +39,7 @@ O traçado, as altitudes, o relevo em volta e a foto do mapa são reais. São do
 |---|---|
 | `settings.js` | força do caminhão, gravidade e a lista de trechos com seus obstáculos |
 | `road-data.js`, `sat.jpg` | traçado, relevo e foto de satélite; gerados por `tools/build_road.py` |
+| `visibility.js` | o que os morros deixam ver de cada trecho de 100 m; gerado por `tools/build_visibility.cjs <three.min.js>` (uns 3 minutos). Refaça sempre que mudar a estrada, o relevo ou o `world.js` |
 | `road.js` | a estrada em metros: distância, lado, altura, paredão, buracos |
 | `physics.js` | suspensão, pneus e batidas |
 | `truck.js`, `world.js` | caminhão, ônibus, placas, mata, cascatas, serra e clima |

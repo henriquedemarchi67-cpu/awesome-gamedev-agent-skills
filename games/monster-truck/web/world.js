@@ -68,6 +68,7 @@ const World = (() => {
   }
 
   // ---------------------------------------------------------------- serra real em volta
+  const tiles = [];
   function hills() {
     const { nx, ny, cell, west, north } = Road, Y = new Float32Array(nx * ny), T = 32;
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) Y[j * nx + i] = Road.cellY(i, j);
@@ -77,7 +78,7 @@ const World = (() => {
     for (let tj = 0; tj < ny - 1; tj += T) for (let ti = 0; ti < nx - 1; ti += T) {
       const w = Math.min(T, nx - 1 - ti), h = Math.min(T, ny - 1 - tj), pos = [], nor = [], idx = [], n = V();
       for (let j = 0; j <= h; j++) for (let i = 0; i <= w; i++) { const a = ti + i, b = tj + j; pos.push(west + a * cell, H(a, b), north + b * cell); n.set(H(a - 1, b) - H(a + 1, b), 2 * cell, H(a, b - 1) - H(a, b + 1)).normalize(); nor.push(n.x, n.y, n.z); if (i < w && j < h) { const o = j * (w + 1) + i; idx.push(o, o + w + 1, o + 1, o + 1, o + w + 1, o + w + 2); } }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); group.add(new THREE.Mesh(g, Fx.hills));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); const t = new THREE.Mesh(g, Fx.hills); tiles.push(t); group.add(t);
     }
   }
 
@@ -98,30 +99,58 @@ const World = (() => {
   function mistBanks() { const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: Fx.tex.puff }, c: { value: now.fog }, k: { value: 1 } }, vertexShader: 'attribute vec4 seed; varying vec2 vUv; varying float a; void main(){ vUv = uv; vec4 o = modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.); vec4 q = viewMatrix * o; float l = -q.z; a = seed.w * smoothstep(250., 1100., l); q.xy += position.xy * seed.xy; gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform sampler2D t; uniform vec3 c; uniform float k; varying vec2 vUv; varying float a; void main(){ gl_FragColor = vec4(mix(c, vec3(dot(c, vec3(.34))), .4) * 1.15, texture2D(t, vUv).a * a * k);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' }); const n = 36, g = new THREE.PlaneGeometry(1, 1), seed = new Float32Array(n * 4), m = new THREE.InstancedMesh(g, mat, n); for (let i = 0; i < n; i++) { const w = lerp(260, 800, hash(i, 50)) * M; seed.set([w, w * lerp(0.22, 0.4, hash(i, 51)), 0, lerp(0.22, 0.6, hash(i, 52))], i * 4); } g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); m.frustumCulled = false; m.renderOrder = 1; group.add(m); clouds.push(m); }
 
   // ---------------------------------------------------------------- o que fica perto do caminhão é montado aos poucos
-  const near = new Map(), far = [], signs = []; let dome = null, span = 5;
-  const words = (text, sub) => { const c = document.createElement('canvas'); c.width = 1024; c.height = 176; const x = c.getContext('2d'); x.fillStyle = '#f6c21c'; x.fillRect(0, 0, 1024, 176); x.strokeStyle = '#17170f'; x.lineWidth = 10; x.strokeRect(12, 12, 1000, 152); x.fillStyle = '#17170f'; x.textAlign = 'center'; x.font = '800 84px Overpass, "Arial Narrow", sans-serif'; x.fillText(text, 512, 92); x.font = '700 42px Overpass, sans-serif'; x.fillText(sub, 512, 144); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  function furniture() {
-    const geos = {}, add = (kind, s, u) => { geos[kind] ||= Truck.sign(kind); const m = new THREE.Mesh(geos[kind], Fx.solid), p = at(s, u); m.position.set(p.x, profile(s, u), p.z); m.rotation.y = Road.heading(s) + 0.12; m.castShadow = true; m.scale.setScalar(1.15); group.add(m); signs.push({ m, s, u }); };
-    for (const g of Road.gaps) add('gap', g.a - 75 * M, right(g.a - 75 * M) - 1.2); for (const d of Road.slides) add('slide', d.a - 45 * M, right(d.a - 45 * M) - 1.2); for (const r of Road.rocks) add('rock', r.s - 55 * M, right(r.s - 55 * M) - 1.2);
-    const post = Truck.post(); for (const g of Road.gaps) for (const [s, k] of [[g.a - 1.5, 1], [g.b + 1.5, 1]]) for (const u of [-left(s) + 1, right(s) - 1]) { const m = new THREE.Mesh(post, Fx.solid), p = at(s, u); m.position.set(p.x, profile(s, u), p.z); m.castShadow = true; group.add(m); }
-    const board = new THREE.BoxGeometry(30, 5.2, 0.5), side = new THREE.MeshLambertMaterial({ color: '#2b2014' });
-    const gate = (s, a, b) => { const half = (left(s) + right(s)) / 2 + 0.6, mid = (right(s) - left(s)) / 2, g = new THREE.Group(), p = at(s, mid), geo = Truck.gate(half); g.position.set(p.x, profile(s, mid), p.z); g.rotation.y = Road.heading(s); const k = new THREE.Mesh(geo, Fx.solid), t = new THREE.Mesh(board, [side, side, side, side, new THREE.MeshLambertMaterial({ map: words(a, b) }), side]); k.castShadow = t.castShadow = true; t.position.set(0, 29.5, 0.6); t.scale.setScalar(Math.min((half * 2 - 1.5) / 30, 1)); g.add(k, t); group.add(g); };
-    for (const t of Road.stages) gate(t.i ? t.from : 30 * M, `${t.i + 1}. ${t.name.toUpperCase()}`, `${Math.round(Road.altitude(level(t.from))).toLocaleString('pt-BR')} m de altitude`); gate(LENGTH - 45 * M, 'CHEGADA', 'Você saiu da Estrada da Morte');
+  const near = new Map(), far = [], crowds = []; let dome = null, span = 5;
+  // Objetos repetidos e parados: um desenho só para todos do mesmo modelo
+  function crowd(geo, mat, list, receive = false) { if (!list.length) return null; const m = new THREE.InstancedMesh(geo, mat, list.length); m.castShadow = true; m.receiveShadow = receive; list.forEach((o, i) => m.setMatrixAt(i, o.matrix)); m.computeBoundingSphere(); group.add(m); crowds.push({ m, list }); return m; }
+  const placed = (s, p, rot, scale = 1) => ({ s, matrix: new THREE.Matrix4().compose(p, new THREE.Quaternion().setFromEuler(rot), new THREE.Vector3(scale, scale, scale)) });
+  // As placas dos pórticos dividem uma textura só; a última faixa é a madeira das laterais
+  const ROW = 176, gates = [];
+  function words(list) {
+    const c = document.createElement('canvas'), n = list.length; c.width = 1024; c.height = ROW * n + 16; const x = c.getContext('2d'); x.fillStyle = '#2b2014'; x.fillRect(0, ROW * n, 1024, 16);
+    list.forEach(([text, sub], i) => { const y = i * ROW; x.fillStyle = '#f6c21c'; x.fillRect(0, y, 1024, ROW); x.strokeStyle = '#17170f'; x.lineWidth = 10; x.strokeRect(12, y + 12, 1000, 152); x.fillStyle = '#17170f'; x.textAlign = 'center'; x.font = '800 84px Overpass, "Arial Narrow", sans-serif'; x.fillText(text, 512, y + 92); x.font = '700 42px Overpass, sans-serif'; x.fillText(sub, 512, y + 144); });
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
+  function furniture() {
+    const kinds = { gap: [], slide: [], rock: [] }, posts = [], add = (kind, s, u) => { const p = at(s, u); kinds[kind].push(placed(s, V(p.x, profile(s, u), p.z), new THREE.Euler(0, Road.heading(s) + 0.12, 0), 1.15)); };
+    for (const g of Road.gaps) add('gap', g.a - 75 * M, right(g.a - 75 * M) - 1.2); for (const d of Road.slides) add('slide', d.a - 45 * M, right(d.a - 45 * M) - 1.2); for (const r of Road.rocks) add('rock', r.s - 55 * M, right(r.s - 55 * M) - 1.2);
+    for (const k in kinds) crowd(Truck.sign(k), Fx.solid, kinds[k]);
+    for (const g of Road.gaps) for (const s of [g.a - 1.5, g.b + 1.5]) for (const u of [-left(s) + 1, right(s) - 1]) { const p = at(s, u); posts.push(placed(s, V(p.x, profile(s, u), p.z), new THREE.Euler())); } crowd(Truck.post(), Fx.solid, posts);
+    const spots = [...Road.stages.map(t => [t.i ? t.from : 30 * M, `${t.i + 1}. ${t.name.toUpperCase()}`, `${Math.round(Road.altitude(level(t.from))).toLocaleString('pt-BR')} m de altitude`]), [LENGTH - 45 * M, 'CHEGADA', 'Você saiu da Estrada da Morte']], n = spots.length, tall = ROW * n + 16, mat = new THREE.MeshLambertMaterial({ map: words(spots.map(o => [o[1], o[2]])) });
+    spots.forEach(([s], i) => {
+      const half = (left(s) + right(s)) / 2 + 0.6, mid = (right(s) - left(s)) / 2, g = new THREE.Group(), p = at(s, mid), board = new THREE.BoxGeometry(30, 5.2, 0.5), uv = board.attributes.uv; g.position.set(p.x, profile(s, mid), p.z); g.rotation.y = Road.heading(s);
+      board.clearGroups(); for (let j = 0; j < uv.count; j++) if (j >= 16 && j < 20) uv.setY(j, 1 - (i + 1 - uv.getY(j)) * ROW / tall); else uv.setXY(j, 0.5, 8 / tall); // só a frente tem letreiro
+      const k = new THREE.Mesh(Truck.gate(half), Fx.solid), t = new THREE.Mesh(board, mat); k.castShadow = t.castShadow = true; t.position.set(0, 29.5, 0.6); t.scale.setScalar(Math.min((half * 2 - 1.5) / 30, 1)); g.add(k, t); group.add(g); gates.push({ s, g });
+    });
+  }
+  // O que os morros escondem de cada trecho já vem calculado (visibility.js); aqui só liga e desliga
+  const bits = k => Visible[k].split('|').map(b => Uint8Array.from(atob(b), c => c.charCodeAt(0))), SEEN = { strips: bits('strips'), things: bits('things'), lands: bits('lands') }; let seenKey = '';
+  function reveal(a, b) { // a e b: trechos da câmera e do caminhão; sem eles, mostra tudo
+    if (!Visible.strips) a = null; const key = a === null ? 'tudo' : a + ',' + b; if (key === seenKey) return; seenKey = key; const on = a === null ? () => true : (k, i) => (SEEN[k][a][i >> 3] | SEEN[k][b][i >> 3]) >> (i & 7) & 1, part = s => Math.min(Math.floor(s / CH), COUNT - 1);
+    far.forEach((m, i) => { const g = near.get(i), v = !!on('strips', i); m.visible = v && !g; if (g) { g.children[0].visible = v; for (let j = 1; j < g.children.length; j++) g.children[j].visible = !!on('things', i); } });
+    tiles.forEach((m, i) => { m.visible = !!on('lands', i); }); for (const o of gates) o.g.visible = !!on('things', part(o.s));
+    // Primeiro os de perto: só eles alcançam a área das sombras, que tem uns 85 m de lado em volta do caminhão
+    for (const { m, list } of crowds) { const close = o => a !== null && Math.abs(part(o.s) - b) <= 3; let n = 0; for (const o of list) if (close(o) && on('things', part(o.s))) m.setMatrixAt(n++, o.matrix); const k = n; for (const o of list) if (!close(o) && on('things', part(o.s))) m.setMatrixAt(n++, o.matrix);
+      m.castShadow = a === null || k > 0; m.onBeforeShadow = () => { m.count = a === null ? n : k; }; m.onAfterShadow = () => { m.count = n; }; m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); } }
+  }
+  const visibleAt = s => seenKey === 'tudo' || !seenKey || seenKey.split(',').some(c => SEEN.things[+c][Math.floor(s / CH) >> 3] >> (Math.floor(s / CH) & 7) & 1);
   function chunk(i) { const g = new THREE.Group(), m = new THREE.Mesh(ribbon(stationsFor(i, DS), i * CH), Fx.strip); m.receiveShadow = m.castShadow = true; g.add(m); g.userData.green = () => { g.add(plants(i, Fx.level === 0 ? 0.55 : Fx.level === 1 ? 0.8 : 1)); g.userData.green = null; }; for (const f of Road.falls) if (f.s >= i * CH && f.s < (i + 1) * CH) g.add(cascade(f)); return g; }
-  function drop(i) { const g = near.get(i); group.remove(g); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); }); near.delete(i); far[i].visible = true; }
+  function drop(i) { const g = near.get(i); group.remove(g); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); }); near.delete(i); seenKey = ''; }
   return {
-    group, now, weather, near, crest, wallU, chunks: COUNT, CH,
+    group, now, weather, near, crest, wallU, chunks: COUNT, CH, crowd, placed, far, tiles, ribbonOf: i => ribbon(stationsFor(i, DS), i * CH),
     build() {
       hills(); for (let i = 0; i < COUNT; i++) { const m = new THREE.Mesh(ribbon(stationsFor(i, DS * 5), i * CH), Fx.strip); far.push(m); group.add(m); }
       dome = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 20), Fx.skyMat); dome.frustumCulled = false; dome.renderOrder = -1; group.add(dome, rain); mistBanks(); furniture();
     },
+    // Um pedaço com mata e cascata, só para a tela de carregamento preparar os materiais; quem pede, descarta
+    sample() { const g = chunk(Math.floor(Road.falls[0].s / CH)); g.userData.green(); return { g, free() { g.removeFromParent(); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); }); } }; },
     setSpan(l) { span = [3, 5, 8][l]; for (const i of [...near.keys()]) drop(i); },
     // Monta no máximo um pedaço por quadro; all = true monta tudo de uma vez (na largada)
-    update(s, cam, all) {
-      let grown = false; if (!all) for (const g of near.values()) if (g.userData.green) { g.userData.green(); grown = true; break; }
+    visibleAt,
+    update(s, cam, all, open) {
+      let grown = false; if (!all) for (const g of near.values()) if (g.userData.green) { g.userData.green(); seenKey = ''; grown = true; break; }
       const c = Math.floor(s / CH), a = Math.max(c - 1, 0), b = Math.min(c + span, COUNT - 1); for (const i of [...near.keys()]) if (i < a - 1 || i > b + 1) drop(i);
-      if (!grown) for (let n = c, k = 0; k < span * 2 + 4; k++, n = c + (k % 2 ? 1 : -1) * Math.ceil(k / 2)) { if (n < a || n > b || near.has(n)) continue; const g = chunk(n); near.set(n, g); group.add(g); far[n].visible = false; if (!all) break; g.userData.green(); }
+      if (!grown) for (let n = c, k = 0; k < span * 2 + 4; k++, n = c + (k % 2 ? 1 : -1) * Math.ceil(k / 2)) { if (n < a || n > b || near.has(n)) continue; const g = chunk(n); near.set(n, g); group.add(g); seenKey = ''; if (!all) break; g.userData.green(); }
+      if (open) reveal(null); else { const q = Road.locate(cam.x, cam.z); reveal(clamp(Math.floor(q.s / CH), 0, COUNT - 1), c); }
       dome.position.copy(cam); rain.material.uniforms.eye.value.copy(cam); rain.material.uniforms.k.value = now.rain; rain.visible = now.rain > 0.02;
       clouds[0].material.uniforms.k.value = clamp(0.35 + now.dens * 1400, 0.4, 1); const m = clouds[0], mt = new THREE.Matrix4(); for (let i = 0; i < m.count; i++) { const k = s + (hash(i, 53) - 0.3) * 2600 * M, d = -(160 + 1500 * hash(i, 54)) * M, p = at(clamp(Math.floor(k / (900 * M)) * 900 * M + hash(i, 55) * 900 * M, 0, LENGTH), 0), t = Road.heading(s); mt.setPosition(p.x + Math.cos(t) * d, level(clamp(s, 0, LENGTH)) + lerp(-420, 120, hash(i, 56)) * M, p.z - Math.sin(t) * d); m.setMatrixAt(i, mt); } m.instanceMatrix.needsUpdate = true;
     },

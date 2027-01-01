@@ -26,14 +26,14 @@
 
   // ---------------------------------------------------------------- caminhão
   const mesh = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; return m; };
-  const me = (() => { const g = new THREE.Group(), wheel = Truck.wheel(), axle = Truck.axle(), wheels = P.HUBS.map(h => { const w = mesh(wheel, Fx.paint); w.position.set(h.x, h.y - 1.4, h.z); w.rotation.order = 'YXZ'; g.add(w); return w; }), axles = [-5.2, 5.2].map(z => { const a = mesh(axle, Fx.paint); a.position.set(0, -2.4, z); g.add(a); return a; }), lights = Fx.headlights(); g.add(mesh(Truck.body(), Fx.paint), lights); scene.add(g); const o = Road.pose(20 * M); return { g, wheels, axles, lights, b: P.body(o.p, o.yaw), p0: o.p.clone(), q0: new THREE.Quaternion(), roll: 0, steer: 0 }; })();
+  const me = (() => { const g = new THREE.Group(), wheel = Truck.wheel(), axle = Truck.axle(), wheels = P.HUBS.map(h => { const w = new THREE.Object3D(); w.position.set(h.x, h.y - 1.4, h.z); w.rotation.order = 'YXZ'; return w; }), axles = [-5.2, 5.2].map(z => { const a = new THREE.Object3D(); a.position.set(0, -2.4, z); return a; }), many = (geo, list) => { const m = new THREE.InstancedMesh(geo, Fx.paint, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return { m, list }; }, parts = [many(wheel, wheels), many(axle, axles)], lights = Fx.headlights(); g.add(mesh(Truck.body(), Fx.paint), lights); scene.add(g); const o = Road.pose(20 * M); return { g, wheels, axles, parts, lights, b: P.body(o.p, o.yaw), p0: o.p.clone(), q0: new THREE.Quaternion(), roll: 0, steer: 0 }; })();
   let camReady = false, here = { s: 0, u: 0 }; const prints = new Map();
   function warp(pose) { Object.assign(me.b, P.body(pose.p, pose.yaw)); me.p0.copy(me.b.p); me.q0.copy(me.b.q); me.steer = 0; camReady = false; prints.clear(); Fx.tracks.reset(); const q = locate(me.b.p.x, me.b.p.z); here = { s: q.s, u: q.u }; World.update(q.s, me.b.p, true); }
 
   // ---------------------------------------------------------------- pedras e ônibus
   const physics = Road.physics, boulderGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 4), a = g.attributes.position, v = V(); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i); const f = 0.82 + 0.2 * Math.sin(v.x * 3.1 + v.y * 2.3) * Math.cos(v.z * 2.7 + 1) + 0.1 * Math.sin(v.x * 7 + v.z * 6) + 0.06 * Math.sin(v.y * 13 + v.x * 9); a.setXYZ(i, v.x * f, v.y * f * 0.86, v.z * f); } g.computeVertexNormals(); return g; })(), boulderMat = (() => { const two = t => { const c = t.clone(); c.repeat.set(3, 1.5); c.needsUpdate = true; return c; }; return new THREE.MeshStandardMaterial({ map: two(Fx.tex.rock), normalMap: two(Fx.tex.rockN), roughness: 0.95 }); })();
-  const still = [], rolling = []; const stone = (s, u, r) => { const p = Road.point(s, u), y = Road.profile(s, u), m = mesh(boulderGeo, boulderMat); m.position.set(p.x, y + r * 0.45, p.z); m.rotation.set(s, u, s * 2); m.scale.setScalar(r); scene.add(m); return { m, s, u, r }; };
-  rockSites.forEach((o, i) => { const s = o.s; for (const [ds, u, r] of [[10 * M, right(s + 10 * M) - 1.8, 3.6], [13.5 * M, right(s + 13.5 * M) - 3.6, 1.8], [7.5 * M, right(s + 7.5 * M) - 1, 2.6]]) { const k = stone(s + ds, u, r); still.push({ s: k.s, x: k.m.position.x, z: k.m.position.z, y: k.m.position.y - r, r: r * 0.92, h: r * 1.5, kind: 'stone' }); } const k = stone(s - 14 * M, 0, 4.4 + Road.hash(i) * 1.6); k.m.visible = false; rolling.push({ ...k, state: 'wait', v: V(), site: s - 14 * M }); });
+  const still = [], rolling = [], piles = []; const stone = (s, u, r) => { const p = Road.point(s, u), y = Road.profile(s, u), m = mesh(boulderGeo, boulderMat); m.position.set(p.x, y + r * 0.45, p.z); m.rotation.set(s, u, s * 2); m.scale.setScalar(r); scene.add(m); return { m, s, u, r }; };
+  rockSites.forEach((o, i) => { const s = o.s; for (const [ds, u, r] of [[10 * M, right(s + 10 * M) - 1.8, 3.6], [13.5 * M, right(s + 13.5 * M) - 3.6, 1.8], [7.5 * M, right(s + 7.5 * M) - 1, 2.6]]) { const p = Road.point(s + ds, u), y = Road.profile(s + ds, u); piles.push(World.placed(s + ds, V(p.x, y + r * 0.45, p.z), new THREE.Euler(s + ds, u, (s + ds) * 2), r)); still.push({ s: s + ds, x: p.x, z: p.z, y: y + r * 0.45 - r, r: r * 0.92, h: r * 1.5, kind: 'stone' }); } const k = stone(s - 14 * M, 0, 4.4 + Road.hash(i) * 1.6); k.m.visible = false; rolling.push({ ...k, state: 'wait', v: V(), site: s - 14 * M }); }); World.crowd(boulderGeo, boulderMat, piles, true);
   const busGeo = Truck.bus(), buses = Road.buses.map(o => { const m = mesh(busGeo, Fx.solid); scene.add(m); return { m, home: o.s, parked: o.parked, s: o.s, v: 0, go: false, honk: 0, sh: null }; });
   function busPlace(o) { const u = right(o.s) - 6.6, p = Road.point(o.s, u), f = 13, ya = Road.profile(clamp(o.s + f, 0, LENGTH), u), yb = Road.profile(clamp(o.s - f, 0, LENGTH), u); o.m.position.set(p.x, (ya + yb) / 2 + 0.05, p.z); o.m.rotation.order = 'YXZ'; const yaw = Road.heading(o.s) + Math.PI; o.m.rotation.set(Math.atan2(yb - ya, f * 2), yaw, 0); o.sh = { x: p.x, z: p.z, fx: -Math.sin(yaw), fz: -Math.cos(yaw), w: 4.5, l: 15.4 }; }
   function resetWorld() { for (const r of rolling) { r.state = 'wait'; r.m.visible = false; } for (const o of buses) { o.s = o.parked ? o.home : o.home + 52 * M; o.v = 0; o.go = false; busPlace(o); } } resetWorld();
@@ -42,7 +42,7 @@
   function traffic(dt, s) {
     const b = me.b, flat = P.flat(b, P.BOX); physics.solids = still.filter(o => Math.abs(o.s - s) < 60 * M);
     for (const o of buses) {
-      const d = o.s - s; o.m.visible = Math.abs(d) < 900 * M; if (Math.abs(d) > 260 * M) continue;
+      const d = o.s - s; o.m.visible = Math.abs(d) < 900 * M && World.visibleAt(o.s); if (Math.abs(d) > 260 * M) continue;
       if (!o.parked && !o.go && d > 0 && d < 190 * M) { o.go = true; horn(0.35); } const want = o.go && o.s > o.home - 52 * M && !(d > 0 && d < 9 * M && Math.abs(b.v.length()) < 6) ? 24 : 0; o.v += clamp(want - o.v, -30 * dt, 12 * dt); if (o.v > 0.01) { o.s -= o.v * dt; busPlace(o); }
       o.honk -= dt; if (o.go && d > 0 && d < 60 * M && o.honk < 0 && o.v > 5) { horn(0.8); o.honk = 2.6; }
       if (Math.abs(d) > 20 * M) continue; const c = P.boxes(flat, o.sh), dy = b.p.y - 4.6 - o.m.position.y; if (!c || dy > 11) continue;
@@ -69,7 +69,7 @@
   function particles(dt) {
     const { where, tint } = dust.a; dust.list.forEach((o, i) => { o.life = Math.max(0, o.life - dt); if (!o.life) { where.array[i * 4 + 3] = 0; return; } o.v.y -= o.fall * dt; o.v.multiplyScalar(1 - Math.min(dt * (o.fall ? 0.3 : 1.6), 0.9)); o.p.addScaledVector(o.v, dt); const k = o.life / o.max; where.setXYZW(i, o.p.x, o.p.y, o.p.z, o.size * (o.fall ? 1 : 1.7 - k)); tint.setXYZW(i, o.c.r, o.c.g, o.c.b, o.k * Math.min(k * 1.6, 1) * Math.min((1 - k) * 8, 1)); }); where.needsUpdate = tint.needsUpdate = true;
     dust.m.material.uniforms.lit.value.copy(World.now.sun).multiplyScalar(0.11 * World.now.pow + 0.36);
-    chipList.forEach((o, i) => { if (o.life > 0) { o.life -= dt; o.v.y -= 90 * dt; o.p.addScaledVector(o.v, dt); const h = physics.height(o.p.x, o.p.z) + 0.2; if (o.p.y < h) { o.p.y = h; o.v.y = Math.abs(o.v.y) * 0.35; o.v.x *= 0.7; o.v.z *= 0.7; } } const r = o.life > 0 ? o.r * Math.min(o.life * 3, 1) : 0; chip.setMatrixAt(i, tM.compose(o.p, tQ.setFromEuler(new THREE.Euler(o.p.x, o.p.y, o.p.z)), tS.setScalar(r))); }); chip.instanceMatrix.needsUpdate = true;
+    chip.visible = chipList.some(o => o.life > 0); if (chip.visible) chipList.forEach((o, i) => { if (o.life > 0) { o.life -= dt; o.v.y -= 90 * dt; o.p.addScaledVector(o.v, dt); const h = physics.height(o.p.x, o.p.z) + 0.2; if (o.p.y < h) { o.p.y = h; o.v.y = Math.abs(o.v.y) * 0.35; o.v.x *= 0.7; o.v.z *= 0.7; } } const r = o.life > 0 ? o.r * Math.min(o.life * 3, 1) : 0; chip.setMatrixAt(i, tM.compose(o.p, tQ.setFromEuler(new THREE.Euler(o.p.x, o.p.y, o.p.z)), tS.setScalar(r))); }); chip.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------------------------------------------------------- sons, todos sintetizados
@@ -109,7 +109,7 @@
   for (const g of gaps) { const slope = (roadY(g.a) - roadY(g.a - 3)) / 3, drop = roadY(g.a) - roadY(g.b); let v = 30; for (; v < 190; v++) { const c = Math.cos(Math.atan(slope)), vy = v * c * slope, t = (vy + Math.sqrt(vy * vy + 2 * cfg.gravity * Math.max(drop, 0.1))) / cfg.gravity; if (v * c * t > g.w + 9) break; } g.need = v; }
   const KMH = 3.6 / M, hazards = [...gaps.map(g => ({ kind: 'gap', s: g.a, end: g.b, g })), ...slides.map(d => ({ kind: 'slide', s: d.a, end: d.b })), ...rockSites.map(r => ({ kind: 'rock', s: r.s - 14 * M, end: r.s + 14 * M }))].sort((a, b) => a.s - b.s);
   const startOf = i => i ? stages[i].from - 30 * M : 14 * M;
-  function startStage(i) { for (const k of sheets) $(k).hidden = true; $('title').hidden = true; $('hud').hidden = false; fade(false); lost = null; flipped = 0; fuel = 100; spent = false; release(); resetWorld(); warp(Road.pose(startOf(i))); safe = startOf(i); run = { stage: i, first: i, clock: 0, falls: 0, wait: 3, said: 4, total: 0, allFalls: 0, done: [] }; save.road.last = i; store(); marks(); last = performance.now(); }
+  function startStage(i) { while (todo.length) prepare(...todo.shift()); for (const k of sheets) $(k).hidden = true; $('title').hidden = true; $('hud').hidden = false; fade(false); lost = null; flipped = 0; fuel = 100; spent = false; release(); resetWorld(); warp(Road.pose(startOf(i))); safe = startOf(i); run = { stage: i, first: i, clock: 0, falls: 0, wait: 3, said: 4, total: 0, allFalls: 0, done: [] }; save.road.last = i; store(); marks(); last = performance.now(); }
   function grade(i, clock, falls) { const stars = 1 + (clock <= stages[i].gold ? 1 : 0) + (falls === 0 ? 1 : 0), b = save.road.best[i]; save.road.best[i] = { time: b ? Math.min(b.time, clock) : clock, stars: Math.max(b?.stars || 0, stars) }; store(); return stars; }
   const star = n => '★'.repeat(n) + '☆'.repeat(3 - n);
   function endStage() {
@@ -156,6 +156,7 @@
   function drawTruck(alpha, dt) {
     const b = me.b; me.g.position.lerpVectors(me.p0, b.p, alpha); me.g.quaternion.slerpQuaternions(me.q0, b.q, alpha); me.roll = (me.roll - (b.speed || 0) / P.R * dt) % (Math.PI * 2); const a = b.angle || 0;
     me.wheels.forEach((w, i) => { const h = P.HUBS[i], y = h.y - b.lengths[i]; w.position.y = y > w.position.y ? y : lerp(w.position.y, y, Math.min(dt * 25, 1)); w.rotation.set(me.roll, i < 2 ? -a : a * 0.6, 0); }); me.axles.forEach((x, i) => { const l = me.wheels[i * 2].position.y, r = me.wheels[i * 2 + 1].position.y; x.position.y = (l + r) / 2; x.rotation.z = Math.atan2(r - l, 10); });
+    for (const { m, list } of me.parts) { list.forEach((o, i) => { o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.instanceMatrix.needsUpdate = true; }
   }
   function follow(dt) {
     focus.copy(me.g.position); shake = Math.max(shake - dt * 3.2, 0);
@@ -187,16 +188,17 @@
   }
 
   function size() { const w = turned ? innerHeight : innerWidth, h = turned ? innerWidth : innerHeight; renderer.setSize(w, h, false); Fx.size(w * ratio, h * ratio); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!$('map').hidden) chart(); }
-  let last = performance.now(), bank = 0, frame = 0, slow = 0.016;
+  let last = performance.now(), bank = 0, frame = 0, slow = 0.016; const todo = []; // variações de material ainda por compilar
   function loop(now) {
     requestAnimationFrame(loop); const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; frame++; if (!$('pause').hidden || !$('map').hidden) return;
+    if (!run && todo.length && frame > 20) prepare(...todo.shift());
     // Aparelho lento: baixa o nível, depois a nitidez, depois as sombras
     if (real < 0.5 && document.hasFocus()) { slow = lerp(slow, real, 0.03); if (frame > 150 && slow > 0.027) { slow = 0.016; frame = 0; if (save.quality === 'auto' && level > 0) setLevel(level - 1); else if (ratio > 1) { ratio = Math.max(ratio * 0.75, 1); renderer.setPixelRatio(ratio); size(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; } } }
     bank += dt; let n = 0; while (bank >= DT && n++ < 6) { step(); bank -= DT; } if (n >= 6) bank = 0; drawTruck(bank / DT, dt); const s = here.s, near = light(s, now); if (run) { follow(dt); hud(); } else titleView(now);
     if ((noteT -= dt) < 0 && noteT > -1) $('note').textContent = ''; if ((bigT -= dt) < 0 && bigT > -1) $('big').textContent = '';
     if (turboOn) for (const x of [-2.75, 2.75]) puff(V(x, 0.1, 8.4).applyQuaternion(me.b.q).add(me.g.position), V(0, 1, 16).applyQuaternion(me.b.q).add(me.b.v.clone().multiplyScalar(0.85)), rand(1.4, 2.4), 0.22, Math.random() < 0.5 ? '#ffd9a0' : '#ff9a4a', 0.9);
     for (const f of waterfalls) if (Math.abs(f.s - s) < 130 * M && Math.random() < 0.8) { const p = Road.point(f.s + rand(-6, 6), right(f.s) - rand(1, 6)); puff(V(p.x, roadY(f.s) + 0.5, p.z), V(rand(-5, 5), rand(4, 13), rand(-5, 5)), rand(5, 12), rand(0.8, 1.6), '#e6edee', 0.34); }
-    particles(dt); World.update(s, camera.position); sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(Fx.SUN, 420);
+    particles(dt); World.update(s, camera.position, false, !run || !!lost); sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(Fx.SUN, 420);
     if (audio) { const t = audio.ctx.currentTime, v = Math.abs(me.b.speed || 0), gear = v % 34 / 34, f = 36 + v * 0.2 + gear * 36 + (me.b.grounded ? 0 : 26) + (turboOn ? 16 : 0), set = (p, x, k = 0.08) => p.setTargetAtTime(x, t, k); set(audio.osc[0].frequency, f, 0.05); set(audio.osc[1].frequency, f / 2, 0.05); set(audio.osc[2].frequency, f * 1.01, 0.05); set(audio.filter.frequency, 210 + v * 5); set(audio.engine.gain, run ? 0.13 + v / 1200 : 0.05); set(audio.wind.gain, 0.03 + clamp(v / 1400, 0, 0.1) + (lost ? 0.25 : 0)); set(audio.gravel.gain, me.b.grounded ? clamp(v / 900, 0, 0.11) : 0); set(audio.fall.gain, clamp(1 - near / 90, 0, 1) ** 2 * 0.5); set(audio.turbo.gain, turboOn ? 0.12 : 0); }
     renderer.info.reset(); Fx.render(scene, camera, dt, now, calm, s);
   }
@@ -233,6 +235,18 @@
   $('start').onclick = () => { wake(); resume(); startStage(stages[save.road.last] ? save.road.last : 0); $('start').blur(); }; $('again').onclick = () => { wake(); startStage(0); };
   document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); audio?.ctx.suspend(); } else audio?.ctx.resume(); });
 
-  World.setSpan(level); size(); openTitle(); light(here.s, 0); requestAnimationFrame(loop);
+  // Compila todos os materiais antes de jogar: desenha um quadro com um exemplar de cada. Chuva, cascata, poeira, turbo e
+  // marca de pneu entram aqui. A variação em uso sai na tela de carregamento; as outras (gráfico leve ou com efeitos,
+  // com ou sem sombra) ficam prontas com a tela inicial aberta, ou na hora da largada se a pessoa for rápida.
+  function prepare(l, shadow) {
+    const part = World.sample(), seen = new Set(), old = [], had = renderer.shadowMap.enabled, lvl = level; scene.add(part.g);
+    scene.traverse(o => { old.push([o, o.visible, o.frustumCulled]); if (!o.material) { o.visible = true; return; } const key = [o.material].flat().map(m => m.uuid) + [!!o.isInstancedMesh, !!o.instanceColor, o.castShadow, o.receiveShadow]; o.visible = !seen.has(key); o.frustumCulled = false; seen.add(key); for (const m of [o.material].flat()) m.needsUpdate = true; });
+    if (l !== lvl) Fx.setLevel(l); renderer.shadowMap.enabled = sun.castShadow = shadow; Fx.tracks.stamp(here.s, 0, here.s + 2, 0, 1, 0); Fx.render(scene, camera, DT, 0, calm, here.s); Fx.tracks.reset();
+    renderer.shadowMap.enabled = sun.castShadow = had; if (l !== lvl) Fx.setLevel(lvl); Fx.cut = true; for (const [o, v, f] of old) { o.visible = v; o.frustumCulled = f; } part.free(); slow = 0.016; frame = 0;
+  }
+  for (const k of [[level, false], [level ? 0 : 1, true], [level ? 0 : 1, false]]) todo.push(k);
+  World.setSpan(level); say('Preparando a descida'); await breathe();
+  for (const t of stages) light(t.from + 12 * M, 0); lens = 0; light(here.s, 0); // os reflexos do céu dos seis climas
+  Fx.size(64, 36); renderer.setSize(64, 36, false); prepare(level, true); size(); openTitle(); light(here.s, 0); requestAnimationFrame(loop);
   if (location.hash === '#teste') window.jogo = { me, save, camera, renderer, scene, buses, rolling, step, startStage, respawn, warp, setLevel, openTitle, press, drive: f => { Object.assign(press, f); }, steer: v => { wheel = v; }, get run() { return run; }, get here() { return here; }, get lost() { return lost; }, get level() { return level; }, get turned() { return turned; }, get fuel() { return fuel; } };
 })().catch(e => { console.error(e); const s = document.getElementById('start'); s.textContent = 'Algo quebrou. Recarregue a página'; });
