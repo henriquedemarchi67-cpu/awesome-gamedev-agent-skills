@@ -83,6 +83,8 @@ const makeWorld = img => {
       for (let j = 0; j < P.count; j++) { v.fromBufferAttribute(P, j).applyMatrix4(m); pos.push(v.x, v.y, v.z); const up = (v.y - y0) / size; way.push((s - base + v.x - x0) / M, (u + v.z - z0 + v.y - y0) / M, u / M); v.fromBufferAttribute(Q, j).applyQuaternion(q); nor.push(v.x, v.y, v.z); mat.push(0.12, 1, Math.max(up, 0) * moss, 0); dim.push(0.62 + 0.38 * clamp(up + 0.6, 0, 1), 0, s / M, 0); } };
     for (let n = 0; n < 64 * len / CH; n++) { const s = a + r() * len, g = r() < 0.5 ? -1 : 1, x = r(), y = r(); if (Road.gapAt(s) || Road.bridgeAt(s) || Road.covered(s).c) continue; const h = half(s, g), size = (0.1 + 0.42 * y ** 4) * M;
       if (wallness(s, g) > 0.8) { const u = h + Road.talus(s) * x ** 1.4 + size * 0.6; put(s, g * u, level(s) + rise(s, g * u), size); } else if (n % 2) { const u = h + VERGE * (0.15 + 1.1 * x); put(s, g * u, profile(s, g * u), size * 0.8); } else if (wallness(s, g) + dropness(s, g) < 0.1) { const u = lerp(h + 2 * M, extent(s, g) - 2 * M, x); put(s, g * u, profile(s, g * u), size * 2.1); } }
+    for (const g of [-1, 1]) for (let s = a + r() * M; s < a + len; s += (1.1 + 1.6 * r()) * M) { // em campo aberto, pedras enfileiradas marcam a beira da estrada
+      if (wallness(s, g) + dropness(s, g) > 0.3 || Road.gapAt(s) || Road.bridgeAt(s) || Road.covered(s).c) continue; const u = half(s, g) + (0.25 + 0.5 * r()) * M; put(s, g * u, profile(s, g * u), (0.16 + 0.24 * r() ** 2) * M); }
     const o = new THREE.BufferGeometry(), f = (k, v, s) => o.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); f('position', pos, 3); f('normal', nor, 3); f('way', way, 3); f('mat', mat, 4); f('dim', dim, 4); o.setIndex(Array.from({ length: pos.length / 3 }, (_, j) => j)); return o;
   }
 
