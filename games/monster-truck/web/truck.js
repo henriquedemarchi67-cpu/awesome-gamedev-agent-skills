@@ -4,7 +4,7 @@ const Truck = (() => {
   // Acabamentos: [cor, aspereza, metal]
   const F = {
     paint: ['#c5231b', 0.22, 0.25], black: ['#131416', 0.5, 0.1], matte: ['#1b1c1e', 0.85, 0], rubber: ['#17171a', 0.93, 0], tread: ['#202024', 0.96, 0], chrome: ['#d5d9dd', 0.14, 1], steel: ['#7f858c', 0.4, 0.8],
-    frame: ['#2b2e31', 0.4, 0.5], spring: ['#f2b705', 0.4, 0.2], glass: ['#0b1216', 0.04, 0.6], lamp: ['#fff7e0', 0.15, 0], red: ['#8d0f0c', 0.2, 0], amber: ['#e07a10', 0.25, 0], white: ['#eceae2', 0.35, 0.05], green: ['#1f6a4a', 0.35, 0.05], rust: ['#7a5236', 0.9, 0.1], wood: ['#6b5137', 0.9, 0], sign: ['#f6c21c', 0.45, 0], line: ['#f4efe2', 0.4, 0.1],
+    frame: ['#2b2e31', 0.4, 0.5], spring: ['#f2b705', 0.4, 0.2], glass: ['#0b1216', 0.04, 0.6], lamp: ['#fff7e0', 0.15, 0], red: ['#8d0f0c', 0.2, 0], amber: ['#e07a10', 0.25, 0], white: ['#eceae2', 0.35, 0.05], green: ['#1f6a4a', 0.35, 0.05], rust: ['#7a5236', 0.9, 0.1], wood: ['#6b5137', 0.9, 0], plank: ['#a5835a', 0.9, 0], plank2: ['#83664a', 0.92, 0], sign: ['#f6c21c', 0.45, 0], line: ['#f4efe2', 0.4, 0.1],
   };
   class Kit {
     constructor() { this.p = []; this.n = []; this.c = []; this.r = []; }
@@ -132,5 +132,35 @@ const Truck = (() => {
   // Pórtico de madeira que marca o começo de cada trecho
   function gate(span) { const k = new Kit(); for (const s of [-1, 1]) { k.bar([s * span, -6, 0], [s * span, 33, 0], 0.75, 'wood', 9); k.bar([s * span, 26, 0], [s * (span - 5), 32, 0], 0.4, 'wood', 7); } k.bar([-span - 2.5, 32, 0], [span + 2.5, 32, 0], 0.7, 'wood', 9); k.bar([-span - 1, 27, 0], [span + 1, 27, 0], 0.5, 'wood', 9); return k.done(); }
 
-  return { Kit, F, V, wheel, body, axle, bus, sign, post, gate };
+  // Os outros que passam na estrada. half e long: meia largura e meio comprimento; lane: folga até a pedra
+  function ride(kind) {
+    const k = new Kit(), wheelsAt = (w, r, list) => { for (const s of [-1, 1]) for (const z of list) { k.add(new THREE.CylinderGeometry(r * 1.25, r * 1.25, 0.3, 24), 'matte', [s * (w - 0.1), r, z], [0, 0, Math.PI / 2]); k.add(new THREE.CylinderGeometry(r, r, 1.15, 24), 'rubber', [s * (w - 0.45), r, z], [0, 0, Math.PI / 2]); k.add(new THREE.CylinderGeometry(r * 0.5, r * 0.5, 1.2, 14), 'steel', [s * (w - 0.45), r, z], [0, 0, Math.PI / 2]); } };
+    const lights = (w, y, f, b) => { for (const s of [-1, 1]) { k.add(new THREE.CylinderGeometry(0.42, 0.42, 0.16, 16), 'lamp', [s * w, y, f], [Math.PI / 2, 0, 0]); k.box(0.45, 0.8, 0.12, 'red', [s * w, y, b]); } };
+    if (kind === 'jeep') { // jipe de montanha: capô reto, estepe atrás e carga no teto
+      k.add(slab(poly([[-7, 1.7], [-7.1, 4], [-6.8, 4.5], [-2.4, 4.9], [6.3, 4.9], [6.4, 1.7]]), 2.9, 0.25), 'green'); k.add(slab(poly([[-2.5, 4.7], [-1.4, 7.4], [6.1, 7.4], [6.3, 4.7]]), 2.75, 0.25, y => 1 - Math.max(y - 4.8, 0) * 0.03), 'white');
+      for (const s of [-1, 1]) { k.box(0.06, 1.6, 2.5, 'glass', [s * 2.72, 6.1, 0.4]); k.box(0.06, 1.6, 2.7, 'glass', [s * 2.72, 6.1, 3.6]); k.bar([s * 2.3, 7.9, -1], [s * 2.3, 7.9, 6], 0.08, 'steel', 6); for (const z of [-1, 2.5, 6]) k.bar([s * 2.3, 7.3, z], [s * 2.3, 7.9, z], 0.07, 'steel', 6); }
+      k.box(4.6, 1.9, 0.1, 'glass', [0, 6.1, -2.1], [-0.38, 0, 0]); k.box(4.2, 1.3, 0.14, 'matte', [0, 3.5, -7.1]); k.box(5.9, 0.6, 0.6, 'steel', [0, 2.1, -7.3]); k.box(5.7, 0.6, 0.5, 'steel', [0, 2.1, 6.5]); k.add(new THREE.CylinderGeometry(1.35, 1.35, 0.8, 22), 'rubber', [0, 4.6, 6.8], [Math.PI / 2, 0, 0]);
+      [[-0.8, 8.5, 1, 2.4, 1.3, 2.4, 'wood'], [1, 8.4, 3.2, 1.8, 1, 2.6, 'amber'], [-0.7, 8.4, 4.4, 2, 1, 1.8, 'green']].forEach(([x, y, z, a, b, c, f]) => k.box(a, b, c, f, [x, y, z], [0, x * 0.1, 0])); lights(2.2, 3.6, -7.2, 6.5); wheelsAt(2.95, 1.5, [-4.6, 4.2]);
+    } else if (kind === 'van') { // furgão branco
+      k.add(slab(poly([[-8.3, 1.3], [-8.4, 3.6], [-7.8, 4.3], [-5.6, 5], [-3.8, 7.9], [-3, 8.2], [7.9, 8.2], [8.3, 7.7], [8.3, 1.3]]), 3, 0.4), 'white');
+      for (const s of [-1, 1]) { const X = s * 3.02; k.box(0.05, 0.5, 15, 'green', [X, 3.4, 0.4]); k.box(0.06, 1.9, 2.1, 'glass', [X, 6.1, -2.4]); for (let i = 0; i < 3; i++) k.box(0.06, 1.9, 2.7, 'glass', [X, 6.2, 0.6 + i * 3]); k.bar([s * 3, 5.6, -4.2], [s * 3.7, 5.4, -4.5], 0.06, 'black', 6); k.box(0.3, 0.8, 0.2, 'black', [s * 3.75, 5.4, -4.5]); }
+      k.box(5.2, 3, 0.1, 'glass', [0, 6.35, -4.85], [-0.56, 0, 0]); k.box(4, 0.8, 0.12, 'matte', [0, 2.8, -8.42]); k.box(6, 0.8, 0.5, 'matte', [0, 1.5, -8.4]); k.box(5, 2, 0.1, 'glass', [0, 6.4, 8.3]); lights(2.3, 3, -8.5, 8.35); wheelsAt(3, 1.35, [-5.4, 5]);
+    } else if (kind === 'truck') { // caminhãozinho com caçamba de madeira
+      k.add(slab(poly([[-10, 1.8], [-10.1, 4.8], [-9.5, 5.3], [-8.6, 8.4], [-8, 8.8], [-4.4, 8.8], [-4.2, 1.8]]), 3.5, 0.35), 'paint'); k.box(6.2, 0.7, 20, 'frame', [0, 2.3, 0.3]);
+      for (const s of [-1, 1]) { k.box(0.06, 2.1, 2.4, 'glass', [s * 3.52, 6.9, -6.6]); for (let i = 0; i < 4; i++) k.box(0.22, 0.85, 13.6, 'wood', [s * 3.7, 4.2 + i * 1.05, 3.6]); for (let i = 0; i < 5; i++) k.box(0.3, 4.4, 0.35, 'rust', [s * 3.8, 5.6, -2.8 + i * 3.2]); k.bar([s * 3.5, 6.8, -9], [s * 4.3, 6.4, -9.4], 0.07, 'black', 6); k.box(0.4, 1.1, 0.2, 'black', [s * 4.35, 6.3, -9.4]); }
+      k.box(7.6, 0.4, 13.8, 'wood', [0, 3.5, 3.6]); for (const z of [-3.1, 10.3]) for (let i = 0; i < 4; i++) k.box(7.5, 0.85, 0.22, 'wood', [0, 4.2 + i * 1.05, z]); k.box(6, 2.6, 0.1, 'glass', [0, 7, -9.1], [-0.28, 0, 0]); k.box(4.6, 1.6, 0.14, 'matte', [0, 3.7, -10.12]); k.box(7.2, 0.9, 0.6, 'steel', [0, 2, -10.3]);
+      for (let i = 0; i < 9; i++) k.add(new THREE.SphereGeometry(1.5, 10, 7), i % 3 ? 'wood' : 'green', [-2 + (i % 3) * 2, 5.6 + (i % 2) * 0.5, -1.4 + Math.floor(i / 3) * 3.6], [0, i, 0], [1.1, 0.8, 1.4]); lights(2.8, 4.2, -10.2, 10.45); wheelsAt(3.6, 1.8, [-7.2, 5.4, 9]);
+    } else return bus();
+    return k.done();
+  }
+  const RIDES = { bus: { w: 4.5, l: 15.4, h: 11, off: 6.6, name: 'Ônibus', v: 24, lamp: [3.1, 3.2, -15.3] }, jeep: { w: 3.1, l: 7.4, h: 8, off: 4.8, name: 'Jipe', v: 27, lamp: [2.2, 3.6, -7.3] }, van: { w: 3.2, l: 8.5, h: 8.2, off: 5, name: 'Furgão', v: 26, lamp: [2.3, 3, -8.6] }, truck: { w: 3.9, l: 10.5, h: 8.5, off: 5.8, name: 'Caminhão', v: 23, lamp: [2.8, 4.2, -10.3] } };
+  // Ponte de madeira: tábuas soltas, vigas embaixo e guarda-corpo torto. Vai de z = 0 a z = -len
+  function bridge(len, half, seed = 1) {
+    const k = new Kit(), r = i => { const v = Math.sin(i * 91.7 + seed * 37.3) * 43758.5; return v - Math.floor(v); }; for (let z = 0.4, i = 0; z < len; i++) { const w = 1.05 + r(i) * 0.5; k.box((half + 0.4 + r(i + 50) * 0.9) * 2, 0.36, w - 0.26, r(i + 9) < 0.4 ? 'plank2' : 'plank', [(r(i + 90) - 0.5) * 0.7, -0.2 - r(i + 20) * 0.07, -z - w / 2], [0, (r(i + 70) - 0.5) * 0.05, 0]); z += w; }
+    for (const s of [-1, -0.33, 0.33, 1]) k.bar([s * half * 0.9, -1, 2], [s * half * 0.9, -1, -len - 2], 0.55, 'wood', 8);
+    for (const s of [-1, 1]) { const n = Math.max(Math.round(len / 9), 2); for (let i = 0; i <= n; i++) { const z = -len * i / n, a = (r(i + s * 7) - 0.5) * 0.5; k.bar([s * (half + 0.9), -1.6, z], [s * (half + 0.9) + a, 3.6, z + a], 0.24, 'wood', 7); k.bar([s * (half - 1), -7 - 5 * Math.sin(i / n * 3.14), z], [s * (half + 0.4), -1, z], 0.34, 'wood', 7); } k.bar([s * (half + 0.9), 3.1, 0.4], [s * (half + 0.9), 2.9, -len - 0.4], 0.17, 'rust', 6); k.bar([s * (half + 0.9), 1.7, 0.4], [s * (half + 0.9), 1.8, -len - 0.4], 0.14, 'wood', 6); k.bar([s * half * 0.9, -2, 1], [s * half * 0.6, -11, -len / 2], 0.4, 'wood', 7); k.bar([s * half * 0.9, -2, -len - 1], [s * half * 0.6, -11, -len / 2], 0.4, 'wood', 7); }
+    k.bar([-half * 0.7, -11, -len / 2], [half * 0.7, -11, -len / 2], 0.4, 'wood', 7); return k.done();
+  }
+
+  return { Kit, F, V, wheel, body, axle, bus, ride, RIDES, bridge, sign, post, gate };
 })();

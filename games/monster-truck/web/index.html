@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Monster truck maluco</title>
-<meta name="claude:search" content="A playable 3D monster truck game in Portuguese set on the real Death Road (Camino de la Muerte, North Yungas) in Bolivia, built from open map, elevation and satellite data. The player drives down 18 km of cliff road in six stages, jumps gaps where the road has collapsed, dodges buses and falling rocks and passes waterfalls. Works with touch, keyboard or gamepad, full screen. Also: driving game, off-road game, test version of a Roblox game.">
+<meta name="claude:search" content="A playable 3D monster truck game in Portuguese with five extreme mountain roads built from open map, elevation and satellite data: a Bolivian jungle cliff road, a Pakistani gravel trail with wooden bridges, a Himalayan road under a rock overhang, a Chinese cliff tunnel at night and stacked Turkish hairpins in fog. Pick track, length and difficulty, jump gaps, dodge traffic and falling rocks. Works with touch, keyboard or gamepad, full screen. Also: driving game, off-road game, test version of a Roblox game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -47,15 +47,19 @@ button:active{filter:brightness(.85)}button:focus-visible,input:focus-visible,se
 label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}input[type=range]{grid-column:1/-1;width:100%;height:36px;accent-color:var(--sign);touch-action:none}select{font:inherit;color:var(--ink);background:var(--mist);border:0;border-radius:8px;padding:8px 10px;min-height:46px}
 #map{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px;padding:0;background:#0e1d16;overflow:hidden}
 #chart{position:relative;overflow:hidden;background:#173224}#chart canvas{position:absolute;inset:0;width:100%;height:100%}#chart button{position:absolute;width:48px;height:48px;min-height:0;margin:-24px 0 0 -24px;padding:3px 0 0;border-radius:50%;border:3px solid var(--ink);font-size:21px}
-#side{overflow:auto;touch-action:pan-y;padding:calc(var(--t) + 18px) calc(var(--r) + 20px) calc(var(--b) + 14px) 0}#list{display:grid;gap:8px}#list button{display:grid;grid-template-columns:30px 1fr auto;gap:2px 8px;text-align:left;background:#21402f;color:var(--mist);padding:10px 14px;align-items:center}#list small{grid-column:2/-1;font-weight:600;font-size:15px;color:#c9d6c9}#list em{font-style:normal;color:var(--sign);letter-spacing:2px}
+#side{overflow:auto;touch-action:pan-y;padding:calc(var(--t) + 18px) calc(var(--r) + 20px) calc(var(--b) + 14px) 0}#tracks{display:grid;gap:7px}#tracks button{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;background:#21402f;color:var(--mist);padding:10px 14px}#tracks small{grid-column:1/-1;font-weight:600;font-size:15px;color:#c9d6c9}#tracks em{font-style:normal;color:var(--sign)}#tracks [aria-pressed=true]{background:var(--sign);color:var(--ink)}#tracks [aria-pressed=true] *{color:var(--ink)}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:12px 4px;font-size:16px;background:#21402f;color:var(--mist)}.seg [aria-pressed=true]{background:var(--mist);color:var(--ink)}
+#side h3{margin:14px 0 6px;font-size:16px;font-weight:800}#about,#long{margin:10px 0 0;font-size:16px;color:#c9d6c9}#from{margin:16px 0 0;font-size:17px}#long{margin:2px 0 12px}#go{width:100%;font-size:22px;min-height:58px;position:sticky;bottom:10px;z-index:1;box-shadow:0 6px 18px 12px #0f1d17}
+#chart.wait canvas{opacity:.35}#chart button[aria-pressed=true]{width:58px;height:58px;margin:-29px 0 0 -29px;border-color:#fff}#chart button[aria-pressed=false]{background:var(--mist)}#title #mode{margin:0 0 10px;font-size:17px}
+#load{display:grid;place-items:center;text-align:center;z-index:8}#load p{font-size:22px;margin:0 0 14px}.bar{width:min(320px,70cqw);height:10px;border-radius:5px;background:#0007;overflow:hidden}.bar i{display:block;height:100%;background:var(--sign);transform-origin:left;transform:scaleX(0);transition:transform .3s}
 .credit{font-weight:600;font-size:13px;line-height:1.4;color:#b9c7ba;margin:14px 0 0}
 #result{display:grid;place-items:center;text-align:center;background:#0e1d16c9}#result p{font-size:20px;margin:10px 0 20px}#stars{font-size:54px;line-height:1;color:var(--sign);letter-spacing:8px}#result .row{justify-content:center}
 @container (max-width:620px){#map{grid-template-columns:1fr;grid-template-rows:46% 1fr;gap:0}#side{padding:14px 18px calc(var(--b) + 14px)}#warn{top:calc(var(--t) + 118px)}#note{top:calc(var(--t) + 196px)}.touch #dash{left:calc(var(--l) + 20px);transform:none;text-align:left;bottom:calc(var(--b) + 126px)}.touch #fuel{margin-left:0;width:min(168px,42cqw)}#wheel{width:min(168px,42cqw)}#pedals{grid-template-columns:68px 88px}}
 @container (max-height:460px){#speed{font-size:42px}#clock{font-size:28px}#title p{margin-top:8px;font-size:16px}#note{font-size:18px}.sheet h2{font-size:28px}#pedals{grid-template-columns:78px 92px;gap:8px}#gas{height:98px}#brake{height:72px}#turbo{height:50px;min-height:0}}
 </style></head><body>
 <div id="app">
-<canvas id="view" aria-label="Estrada da Morte em 3D"></canvas>
-<div id="title"><div><h1>Estrada<br>da Morte</h1><p>18 km de descida pela estrada de verdade, na Bolívia. Caiu, volta.</p></div><div class="row"><button id="start" disabled>Carregando</button><button id="openMap" class="ghost" hidden>Escolher trecho</button><button id="full0" class="ghost" hidden>Tela cheia</button></div></div>
+<canvas id="view" aria-label="A corrida em 3D"></canvas>
+<div id="title"><div><h1>Monster truck</h1><p id="sub"></p></div><div><p id="mode"></p><div class="row"><button id="start" disabled>Carregando</button><button id="openMap" class="ghost" hidden>Escolher pista</button><button id="full0" class="ghost" hidden>Tela cheia</button></div></div></div>
 <div id="hud" hidden>
   <div id="info"><div id="stage"></div><div id="clock">0:00</div><div id="line"><i></i></div><div id="alt"></div></div>
   <div id="warn" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="12" width="40" height="40" rx="4" transform="rotate(45 32 32)" fill="#f6c21c" stroke="#17170f" stroke-width="2.5"/><path id="icon" fill="none" stroke="#17170f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg><div><strong></strong><span></span></div></div>
@@ -64,19 +68,22 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}i
   <div id="touch"><div id="wheel" aria-label="Volante"><i></i></div><div id="pedals"><button id="turbo">Turbo</button><button id="brake">Freio</button><button id="gas">Acelera</button></div></div>
 </div>
 <div id="big" role="status"></div><div id="note" role="status"></div><div id="fade"></div>
-<div id="pause" class="sheet" hidden><div class="in"><div class="list"><h2>Pausa</h2><button id="resume">Continuar</button><button id="restart" class="ghost">Recomeçar o trecho</button><button id="pauseMap" class="ghost">Escolher trecho</button><button id="pauseFull" class="ghost">Tela cheia</button><button id="mute" class="ghost" aria-pressed="false">Som ligado</button></div>
+<div id="pause" class="sheet" hidden><div class="in"><div class="list"><h2>Pausa</h2><button id="resume">Continuar</button><button id="restart" class="ghost">Recomeçar o trecho</button><button id="pauseMap" class="ghost">Escolher pista</button><button id="pauseFull" class="ghost">Tela cheia</button><button id="mute" class="ghost" aria-pressed="false">Som ligado</button></div>
   <div class="list"><label for="quality">Gráficos<select id="quality"><option value="auto">Automático</option><option value="2">Alto</option><option value="1">Médio</option><option value="0">Leve</option></select></label><div id="sliders"></div><div class="row"><button id="copy" class="ghost">Copiar ajustes</button><button id="reset" class="ghost">Padrão</button></div></div></div></div>
-<div id="map" class="sheet" hidden><div id="chart"><canvas></canvas><div id="pins"></div></div><div id="side"><div class="head"><h2>Trechos</h2><button id="closeMap" class="ghost">Voltar</button></div><div id="list"></div><p class="credit">Estrada: © colaboradores do OpenStreetMap, via Overture Maps. Foto: contém dados Copernicus Sentinel modificados (2022 a 2024). Relevo: Terrain Tiles, AWS Open Data. Os buracos e desabamentos são do jogo.</p></div></div>
-<div id="result" class="sheet" hidden><div><h2></h2><div id="stars"></div><p></p><div class="row"><button id="again">Descer de novo</button><button id="toMap" class="ghost">Escolher trecho</button></div></div></div>
+<div id="map" class="sheet" hidden><div id="chart"><canvas></canvas><div id="pins"></div></div><div id="side"><div class="head"><h2>Pista</h2><button id="closeMap" class="ghost">Voltar</button></div><div id="tracks"></div><p id="about"></p>
+  <h3>Tamanho</h3><div id="size" class="seg"></div><h3>Dificuldade</h3><div id="diff" class="seg"></div><p id="from"></p><p id="long"></p><button id="go">Correr</button>
+  <p class="credit">Toque num número do mapa para sair de outro trecho. Estradas: © colaboradores do OpenStreetMap, via Overture Maps. Foto: contém dados Copernicus Sentinel modificados. Relevo: Terrain Tiles, AWS Open Data. Os buracos, pontes, tetos e desabamentos são do jogo.</p></div></div>
+<div id="result" class="sheet" hidden><div><h2></h2><div id="stars"></div><p></p><div class="row"><button id="again">Correr de novo</button><button id="toMap" class="ghost">Escolher pista</button></div></div></div>
+<div id="load" class="sheet" hidden><div><p id="loadText" role="status"></p><div class="bar"><i id="loadBar"></i></div></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="settings.js"></script>
-<script src="road-data.js"></script>
+<script src="looks.js"></script>
 <script src="road.js"></script>
 <script src="physics.js"></script>
-<script src="visibility.js"></script>
 <script src="truck.js"></script>
 <script src="fx.js"></script>
+<script src="terrain.js"></script>
 <script src="world.js"></script>
 <script src="game.js"></script>
 </body></html>

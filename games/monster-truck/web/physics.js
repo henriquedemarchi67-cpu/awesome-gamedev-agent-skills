@@ -106,6 +106,11 @@ const Physics = (() => {
       b.scrape = Math.max(b.scrape, collide(b, arm, n, inv, 0, 0.03), 0.01);
       b.p.addScaledVector(n, Math.min(depth * n.y, 1) * 0.35);
     }
+    // Teto de pedra: a cabine raspa e desce
+    if (venue.roof) for (const h of HULL.slice(8)) {
+      const arm = world(h), over = b.p.y + arm.y - venue.roof(b.p.x + arm.x, b.p.z + arm.z); if (!(over > 0)) continue;
+      b.hit = Math.max(b.hit, collide(b, arm, V(0, -1, 0), inv, 0.1, 0.06)); b.p.y -= Math.min(over, 1.5) * 0.6;
+    }
     // Rodas e para-choques contra a parede: encostam e escorregam, nunca atravessam.
     const touch = (arm, reach) => {
       const w = venue.wall(b.p.x + arm.x, b.p.z + arm.z, b.p.y + arm.y);

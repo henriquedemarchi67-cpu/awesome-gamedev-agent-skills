@@ -28,25 +28,38 @@ também *Enable Studio Access to API Services* em um jogo de teste.
 
 ## Versão de navegador
 
-`web/` é outro jogo por enquanto: só a **Estrada da Morte** (Camino de la Muerte, Yungas, Bolívia), em seis
-trechos e 18 km, com saltos sobre buracos, desabamentos, ônibus, pedras e cascatas. O Roblox ainda tem o
-mapa, a física e os modos antigos; a adaptação vem depois que esta versão for aprovada.
+`web/` é outro jogo por enquanto: cinco estradas extremas, em vez do estádio. O Roblox ainda tem o mapa, a
+física e os modos antigos; a adaptação vem depois que esta versão for aprovada.
 
-O traçado, as altitudes, o relevo em volta e a foto do mapa são reais. São do jogo: a pista mais larga
-(uns 6 m, com recuos para cruzar com os ônibus), os buracos, os desabamentos, as posições de ônibus, pedras e cascatas e os nomes dos trechos.
+| Pista | Inspirada em | Clima e perigos próprios |
+|---|---|---|
+| Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
+| Trilha das Fadas (10 km) | Fairy Meadows, Paquistão | sol e poeira, pontes de madeira que balançam, jipes |
+| Teto de Pedra (10 km) | Killar–Kishtwar, Índia | chuva, rocha por cima da pista, ônibus |
+| Túnel das Janelas (9 km) | Guoliang, China | noite, farol, túneis com janelas para o abismo |
+| Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
+
+Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Normal, Difícil ou Extremo) e
+o trecho de saída. Os recordes são guardados por pista, dificuldade e trecho.
+
+Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a largura da pista, os buracos, as pontes,
+os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Em Guoliang, o trecho real de túnel é curto,
+e o resto segue a estrada da região.
 
 | Arquivo | O que tem |
 |---|---|
-| `settings.js` | força do caminhão, gravidade e a lista de trechos com seus obstáculos |
-| `road-data.js`, `sat.jpg` | traçado, relevo e foto de satélite; gerados por `tools/build_road.py` |
-| `visibility.js` | o que os morros deixam ver de cada trecho de 100 m; gerado por `tools/build_visibility.cjs <three.min.js>` (uns 3 minutos). Refaça sempre que mudar a estrada, o relevo ou o `world.js` |
-| `road.js` | a estrada em metros: distância, lado, altura, paredão, buracos |
+| `settings.js` | força do caminhão, gravidade, dificuldades, tamanhos e os trechos de cada pista |
+| `looks.js` | clima, cores e plantas de cada pista |
+| `maps/` | traçado, relevo com erosão hidráulica, água, mata e foto de satélite; gerados por `tools/build_tracks.py` |
+| `road.js` | monta uma pista em metros: distância, lado, altura, paredão, buracos, túneis |
 | `physics.js` | suspensão, pneus e batidas |
-| `truck.js`, `world.js` | caminhão, ônibus, placas, mata, cascatas, serra e clima |
+| `terrain.js` | a serra: geometry clipmaps e texture splatting |
+| `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
 | `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; texturas de `tools/build_textures.py` |
 | `game.js` | direção, quedas, trânsito, câmera, sons e telas |
 
-Confira com `node tools/test_web.cjs <caminho do three.cjs> [trecho 0 a 5]`. Para abrir, sirva `web/` por HTTP.
+Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 2>` (estrutura) e, com mais um número, o piloto
+automático num trecho. As pistas são `morte`, `fadas`, `teto`, `janelas` e `curvas`. Para abrir, sirva `web/` por HTTP.
 
 **Créditos dos dados, que precisam continuar visíveis no jogo:** estrada © colaboradores do OpenStreetMap
 (ODbL), via Overture Maps; relevo Terrain Tiles, no AWS Open Data; foto com dados Copernicus Sentinel modificados.

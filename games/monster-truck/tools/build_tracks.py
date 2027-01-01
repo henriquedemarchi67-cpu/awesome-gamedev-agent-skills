@@ -24,7 +24,7 @@ COGS = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/'
 # drop/wall: (corte logo na beira em metros, inclinação depois dele). fade: onde o corte volta ao relevo real.
 # talus: inclinação máxima do entulho. grade: rampa máxima da estrada.
 TRACKS = {
-    'morte': dict(route=[('b3cd43ec-12f6-4cdc-bfcd-163267c0d6e9', 1)], box=(-67.86, -16.34, -67.70, -16.18), cell=10.0, margin=2200, radius=7, grade=(-.15, .015), side=1,
+    'morte': dict(gain=2.6, route=[('b3cd43ec-12f6-4cdc-bfcd-163267c0d6e9', 1)], box=(-67.86, -16.34, -67.70, -16.18), cell=10.0, margin=2200, radius=7, grade=(-.15, .015), side=1,
                   drop=(26, 1.25), wall=(13, .75), fade=(190, 450), rough=(3, 15), drops=1.0, talus=58, strata=0, seed=3,
                   sat=[('19/L/FC', '20220821 20230816 20230806 20220617 20220612 20220831 20220627 20240611 20220826')]),
     'fadas': dict(route=[('8c730478-fd60-4899-b099-cac46b54b4fb', 1)], box=(74.48, 35.34, 74.70, 35.54), cut=(4300, None), cell=8.0, margin=2000, radius=9, grade=(-.02, .15), side=0,
@@ -265,7 +265,9 @@ def develop(rgb, hgt, cell, el, az, path, size, gain, q):
     """Tira a sombra da hora da foto, porque a luz do jogo é outra, e clareia."""
     a = rgb.transpose(1, 2, 0).astype('f4') / 255; h = zoom(hgt, (a.shape[0] / hgt.shape[0], a.shape[1] / hgt.shape[1]), order=1); c = cell * hgt.shape[1] / a.shape[1]; gy, gx = np.gradient(gaussian_filter(h, 15 / c), c)
     z = math.radians(el); A = math.radians(az); sx, sy, sz = math.sin(A) * math.cos(z), -math.cos(A) * math.cos(z), math.sin(z); lit = (-gx * sx - gy * sy + sz) / np.sqrt(gx ** 2 + gy ** 2 + 1)
-    a = a ** 1.6 * np.clip((sz + .32) / (np.clip(lit, -.05, 1) + .32), .6, 2.3)[..., None]; a = np.clip(a * gain, 0, 1) ** (1 / 1.9)
+    a = a ** 1.6 * np.clip((sz + .32) / (np.clip(lit, -.05, 1) + .32), .6, 2.3)[..., None]; L = a @ np.array([.3, .6, .1], 'f4'); g = gain or .2 / max(np.median(L), 1e-3); a = a * g
+    if not gain: a = a / (1 + .55 * a); L = a @ np.array([.3, .6, .1], 'f4'); a = L[..., None] + (a - L[..., None]) * .72 # lugar claro: segura o branco e a cor
+    a = np.clip(a, 0, 1) ** (1 / 1.9)
     im = Image.fromarray((a * 255).astype('uint8')).resize(size, Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6, 70, 2)); im.save(path, quality=q); return a
 
 
@@ -336,8 +338,8 @@ def build(tid):
 
     # Fotos
     bn = (LON(west), LAT(-north), LON(-west), LAT(north)); W1, H1 = round((nx - 1) * c / 9), round((ny - 1) * c / 9); rgb, nd, el, az = photo(tid, bn, W1, H1, 'perto', True); k = 1536 / max(W1, H1); big = (round(W1 * k), round(H1 * k))
-    a = develop(rgb, F, c, el, az, f'{OUT}/{tid}.jpg', big, T.get('gain', 2.6), 82); say('foto perto', rgb.shape, 'sol', round(el), 'verde médio %.2f' % nd.mean())
-    nf = 512; fc = 2 * far / (nf - 1); fx = -far + np.arange(nf) * fc; FX, FY = np.meshgrid(fx, -fx); FF = far_at(LON(FX), LAT(FY)); bf = (LON(-far - fc / 2), LAT(-far - fc / 2), LON(far + fc / 2), LAT(far + fc / 2)); rf, _, el, az = photo(tid, bf, 1024, 1024, 'longe'); develop(rf, FF, fc, el, az, f'{OUT}/{tid}-f.jpg', (1024, 1024), T.get('gain', 2.6), 80); say('foto longe')
+    a = develop(rgb, F, c, el, az, f'{OUT}/{tid}.jpg', big, T.get('gain'), 82); say('foto perto', rgb.shape, 'sol', round(el), 'verde médio %.2f' % nd.mean())
+    nf = 512; fc = 2 * far / (nf - 1); fx = -far + np.arange(nf) * fc; FX, FY = np.meshgrid(fx, -fx); FF = far_at(LON(FX), LAT(FY)); bf = (LON(-far - fc / 2), LAT(-far - fc / 2), LON(far + fc / 2), LAT(far + fc / 2)); rf, _, el, az = photo(tid, bf, 1024, 1024, 'longe'); develop(rf, FF, fc, el, az, f'{OUT}/{tid}-f.jpg', (1024, 1024), T.get('gain'), 80); say('foto longe')
 
     # Arquivos
     def pack(h, path, blue=None):
