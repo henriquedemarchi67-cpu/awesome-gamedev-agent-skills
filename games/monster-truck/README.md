@@ -41,6 +41,11 @@ física e os modos antigos; a adaptação vem depois que esta versão for aprova
 Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Normal, Difícil ou Extremo) e
 o trecho de saída. Os recordes são guardados por pista, dificuldade e trecho.
 
+**Adversários:** três robôs, com a mesma física do seu caminhão, e o fantasma do seu melhor tempo; no menu dá para correr só com
+um deles ou sozinho. O ritmo dos robôs por dificuldade fica em `PACE`, em `rivals.js`: eles esperam um pouco quando estão na frente
+e correm atrás quando ficam para trás. Na estrada estreita, a batida quase não joga você para o lado, e no salto ninguém
+encosta em você. O fantasma grava dez poses por segundo e fica no navegador, por pista, dificuldade e trecho.
+
 Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a largura da pista, os buracos, as pontes,
 os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Os dois lagos congelados são inventados, sobre a estrada real.
 No deserto, as dunas são inventadas, e a estrada real teve as viradas suavizadas para cruzar o vento.
@@ -67,6 +72,7 @@ Freio de mão: C ou E no teclado, bolinha, quadrado, L1 ou R1 no controle (B, X,
 | `physics.js` | suspensão, pneus e batidas |
 | `terrain.js` | a serra: geometry clipmaps e texture splatting |
 | `wild.js` | o trem e o Yeti da pista da neve |
+| `rivals.js` | os três robôs que correm contra você e o fantasma do seu melhor tempo |
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
 | `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), o gelo, a neve, a areia e a pedra em camadas de imagens do ForgeGUI (`tools/build_forge.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
 | `game.js` | direção, quedas, trânsito, câmera, sons e telas |
