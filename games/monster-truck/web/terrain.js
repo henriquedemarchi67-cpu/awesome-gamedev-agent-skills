@@ -64,7 +64,7 @@ const makeTerrain = img => {
         vec2 odd = fract((base - 0.01 * tile.z * 0.) / (tile.z * 2.) + .001); odd = step(.25, odd) * step(odd, vec2(.75)); base -= odd * tile.z * morph;
         vec3 transformed = vec3(base.x, ground(base, tile.z * exp2(morph)), base.y); vXZ = base; vHole = hole; vY = transformed.y;`);
     s.fragmentShader = `#define FAR\nvarying vec2 vXZ; varying vec4 vHole; varying float vY; uniform sampler2D nNear, nFar, pNear, pFar, t_rock, t_rockN, t_gravel, t_green, t_canopy, t_noise; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN, uSnow; uniform vec3 uSunC, uLand, uBlend, uRock, uDirt, uGreen; uniform float uWet, uFine, uLush; float gSun, gRough; vec3 gN;\n` + Fx.STONE + Fx.LAND + s.fragmentShader
-      .replace('#include <clipping_planes_fragment>', 'if (vXZ.x > vHole.x && vXZ.x < vHole.z && vXZ.y > vHole.y && vXZ.y < vHole.w) discard;')
+      .replace('#include <clipping_planes_fragment>', 'vec2 rim = fwidth(vXZ) * 1.5; if (vXZ.x > vHole.x + rim.x && vXZ.x < vHole.z - rim.x && vXZ.y > vHole.y + rim.y && vXZ.y < vHole.w - rim.y) discard; // passa um pixel da emenda, senão sobra fresta')
       .replace('#include <color_fragment>', `vec3 P = vec3(vXZ.x, vY, vXZ.y) / ${M.toFixed(1)}, body, bd; landAt(P, dFdx(P), dFdy(P), length(vViewPosition) / ${M.toFixed(1)}, body, gN, bd, gRough, gSun); diffuseColor.rgb = body;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')

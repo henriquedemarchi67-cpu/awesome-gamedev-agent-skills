@@ -86,7 +86,7 @@ const Fx = (() => {
       vec3 q = g.xyz * (vec3(rh, luma(gc) * 1.6, cn) + .3); float top = max(q.x, max(q.y, q.z)) - .22; q = max(q - top, 0.); q /= q.x + q.y + q.z;
       vec3 land = ph.rgb * uLand, tone = (rc / .3) * q.x + (gc / .26) * q.y + mix(mc / .2, vec3(cn * 1.75), .8) * q.z, own = rc * uRock * q.x + gc * uDirt * q.y + mc * uGreen * (.5 + cn) * q.z;
       body = land * mix(vec3(1.), tone, .35 + .5 * near); body = mix(body, own * 1.15, near * .55 * (1. - q.z * .5) + here * q.z * uLush * .45); body *= mix(1., big * 1.6, .45 * q.z) * (.78 + .44 * n1.r);
-      float river = smoothstep(.74, .84, flow) * (1. - smoothstep(.1, .2, slope)) * k; body = mix(body, vec3(.16, .2, .19) + .5 * smoothstep(.52, .7, n2.g), river); rough = mix(1., .25, river);
+      float river = smoothstep(.74, .84, flow) * (1. - smoothstep(.1, .2, slope)) * k; body = mix(body, vec3(.16, .2, .19) + .16 * smoothstep(.5, .8, n2.g), river); rough = mix(1., .25, river);
       body = mix(body, vec3(.86, .9, .96) * (.85 + .2 * n2.g), snow); bend = rb * q.x * (1. - snow) * (.35 + .65 * near) + vec3(n2.r - .5, 0., n2.g - .5) * .5 * near; N = normalize(N + bend);
     }\n`;
   // Estrada, paredão e barranco. way = (s, arco, u) em metros; mat = pesos (terra, pedra, mato, molhado);

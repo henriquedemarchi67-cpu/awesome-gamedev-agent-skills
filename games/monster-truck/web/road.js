@@ -148,7 +148,10 @@ const makeRoad = (id, diff = 0) => {
   function roofAt(s, u) { const { k, c } = covered(s); if (!c || k < 0.35) return Infinity; const edge = lerp(half(s, c.side), -half(s, -c.side) - 1.5 * M, k); if (u * c.side < edge - 1) return Infinity; return level(s) + c.roof + (1 - k) * 5 * M; }
 
   // Interface que a física usa
-  const nrm = new THREE.Vector3(), height = (x, z) => { const p = locate(x, z); return profile(p.s, p.u); };
+  const nrm = new THREE.Vector3(), height = (x, z) => { // perto da estrada, o perfil dela; mais longe, a mesma serra que aparece na tela
+    const p = locate(x, z), s = p.s, u = p.u, g = u < 0 ? -1 : 1, h = profile(s, u), o = Math.abs(u) - extent(s, g); if (o <= 0) return h;
+    return lerp(h, natural(x, z), ease(Math.min(o / (2 * M), 1)) * (1 - wallness(s, g)));
+  };
   const wallHit = { d: 99, x: 0, z: 0 };
   const physics = {
     solids: [],
@@ -162,7 +165,7 @@ const makeRoad = (id, diff = 0) => {
     // Paredão dos dois lados, onde houver, e a beirada de lá do buraco, para quem pula curto
     wall(x, z, y) {
       const p = locate(x, z), s = p.s, u = p.u, tx = mix(TXs, s), tz = mix(TZs, s), g0 = u < 0 ? -1 : 1; wallHit.d = 99;
-      for (const sg of [g0, -g0]) { const d = half(s, sg) - u * sg; if (d > wallHit.d || d < -2 * M || wallness(s, sg) < 0.1) continue; if (y !== undefined && y > level(s) + Math.max(crest(s, sg), 2 * M)) continue; wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; }
+      for (const sg of [g0, -g0]) { const d = half(s, sg) - u * sg; if (d > wallHit.d || d < -2 * M || wallness(s, sg) < 0.1 || (wallness(s, sg) < 0.5 && crest(s, sg) < 1.5 * M)) continue; if (y !== undefined && y > level(s) + Math.max(crest(s, sg), 2 * M)) continue; wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; } // barranco baixo não é parede: o caminhão sobe
       if (y !== undefined) for (const g of gaps) if (s > g.a + g.w * 0.5 && s < g.b + 6 * M && y < level(g.b) - u * tilt(g.b) - 2.6) { const d = g.b - s; if (d < wallHit.d) { wallHit.d = d; wallHit.x = -tx; wallHit.z = -tz; } }
       return wallHit;
     },
