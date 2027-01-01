@@ -137,7 +137,7 @@ const makeRoad = (id, diff = 0) => {
   // Altura da encosta fora da estrada, o = distância depois da beira; serve à física e às plantas
   function flank(s, sg, o) {
     const y = level(s), w = half(s, sg), e = Math.max(extent(s, sg) - w, M), r = climb(s, sg), t = clamp(o / e, 0, 1), base = y - sg * w * tilt(s), kw = wallness(s, sg), kd = dropness(s, sg);
-    const soft = base + (OPEN ? r * t * lerp(t, 1, t) - lump(s) * ease(t * 1.15) + swell(s, sg, o) * ease(t * 4) * ease((1 - t) * 4) : r * t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
+    const soft = base + (OPEN ? r * t * lerp(t, 1, t) + (mix(Y, s) - base) * ease(t * 1.15) + swell(s, sg, o) * ease(t * 4) * ease((1 - t) * 4) : r * t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
     return lerp(lerp(soft, up, kw), down, kd);
   }
   // Perfil de lado a lado usado pela física e pela malha
