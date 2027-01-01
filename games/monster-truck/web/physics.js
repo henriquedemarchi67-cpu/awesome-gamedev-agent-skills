@@ -136,6 +136,7 @@ const Physics = (() => {
       b.hit = Math.max(b.hit, collide(b, arm, n, inv, 0.25, 0.03)); b.p.addScaledVector(n, c.depth);
     }
     b.impact = b.grounded === 0 && grounded > 0 ? Math.max(-falling, 0) : 0;
+    if (!grounded && venue.glide) venue.glide(b, dt);
     b.grounded = grounded; b.speed = speed; b.angle = angle;
   }
 

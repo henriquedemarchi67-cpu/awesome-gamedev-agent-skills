@@ -33,7 +33,7 @@ trechos e 18 km, com saltos sobre buracos, desabamentos, ônibus, pedras e casca
 mapa, a física e os modos antigos; a adaptação vem depois que esta versão for aprovada.
 
 O traçado, as altitudes, o relevo em volta e a foto do mapa são reais. São do jogo: a pista mais larga
-(11 m), os buracos, os desabamentos, as posições de ônibus, pedras e cascatas e os nomes dos trechos.
+(uns 6 m, com recuos para cruzar com os ônibus), os buracos, os desabamentos, as posições de ônibus, pedras e cascatas e os nomes dos trechos.
 
 | Arquivo | O que tem |
 |---|---|

@@ -8,7 +8,7 @@ const pilot = exports.pilot = (b, skill = 1) => { // mira à frente no meio da f
   const g = Road.gaps.find(g => s < g.b && s > g.a - 75 * M), turbo = !!(g && g.w > 15 * M && s > g.a - 60 * M); if (g) target = Math.max(target, 70);
   // Preso no paredão: dá ré um instante, como faria quem joga
   b.jam = Math.abs(b.speed) < 3 ? (b.jam || 0) + 1 : b.back > 0 ? b.jam : 0; if (b.jam > 60) { b.back = 70; b.jam = 0; } if (b.back > 0) { b.back--; return { throttle: -1, steer: -Math.sign(o.x), turbo: false, locked: false }; }
-  return { throttle: b.speed > target + 8 ? -0.6 : b.speed > target ? 0 : 1, steer: Math.max(-1, Math.min(1, Math.atan2(o.x, -o.z) * 2.4)), turbo: turbo && b.speed < target + 30, locked: false };
+  return { throttle: b.speed > target + 8 ? -0.6 : b.speed > target ? 0 : 1, steer: Math.max(-1, Math.min(1, Math.atan2(o.x, -o.z) * 2.4)), turbo: turbo && b.speed < 125, locked: false };
 };
 if (!part) {
   console.log('estrada', Math.round(Road.LENGTH / M), 'm; buracos', Road.gaps.map(g => Math.round(g.a / M) + ':' + g.w / M).join(' '), '| desabamentos', Road.slides.length, '| cascatas', Road.falls.length, '| pedras', Road.rocks.length, '| ônibus', Road.buses.length);

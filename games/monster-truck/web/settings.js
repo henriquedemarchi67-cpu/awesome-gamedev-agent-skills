@@ -2,7 +2,8 @@
 const Settings = {
   meter: 3.5,        // unidades do jogo em um metro de verdade
   gravity: 90,
-  halfWidth: 19,     // metade da largura da estrada, do meio até a beira
+  halfWidth: 10.4,   // metade da largura da estrada, do meio até a beira; o caminhão tem 13,2 de largura
+  bay: 27.5,         // largura mínima onde passa ônibus, para caberem os dois
   truck: { speed: 112, accel: 66, grip: 1.6 },
   // Seis trechos, de cima para baixo. gaps = largura dos buracos em metros; 21 ou mais pede turbo. gold = segundos para a terceira estrela
   stages: [

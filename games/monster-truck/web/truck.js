@@ -130,7 +130,7 @@ const Truck = (() => {
   // Baliza listrada na beirada do buraco
   function post() { const k = new Kit(); for (let i = 0; i < 6; i++) k.add(new THREE.CylinderGeometry(0.42, 0.42, 1.25, 12), i % 2 ? 'line' : 'paint', [0, -0.4 + i * 1.25, 0]); return k.done(); }
   // Pórtico de madeira que marca o começo de cada trecho
-  function gate(span) { const k = new Kit(); for (const s of [-1, 1]) { k.bar([s * span, -6, 0], [s * span, 21, 0], 0.75, 'wood', 9); k.bar([s * span, 14, 0], [s * (span - 5), 20, 0], 0.4, 'wood', 7); } k.bar([-span - 2.5, 20, 0], [span + 2.5, 20, 0], 0.7, 'wood', 9); k.bar([-span - 1, 15, 0], [span + 1, 15, 0], 0.5, 'wood', 9); return k.done(); }
+  function gate(span) { const k = new Kit(); for (const s of [-1, 1]) { k.bar([s * span, -6, 0], [s * span, 33, 0], 0.75, 'wood', 9); k.bar([s * span, 26, 0], [s * (span - 5), 32, 0], 0.4, 'wood', 7); } k.bar([-span - 2.5, 32, 0], [span + 2.5, 32, 0], 0.7, 'wood', 9); k.bar([-span - 1, 27, 0], [span + 1, 27, 0], 0.5, 'wood', 9); return k.done(); }
 
   return { Kit, F, V, wheel, body, axle, bus, sign, post, gate };
 })();

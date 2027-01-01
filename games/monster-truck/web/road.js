@@ -34,22 +34,24 @@ const Road = (() => {
         for (let s = t.from + 100 * M; s < t.to - 110 * M; s += 10 * M) if (free(s, 170 * M)) { const k = sharp(s - 70 * M, s + w + 70 * M) + 0.5 * sharp(s - 12 * M, s + w + 30 * M); if (!best || k < best.k) best = { s, k }; }
         if (best) { gaps.push({ a: best.s, b: best.s + w, w, turbo: width >= 21 }); busy.push([best.s - 80 * M, best.s + w + 70 * M]); }
       }
-      const pick = (list, count, r, make, seed) => { for (let c = 0, tries = 0; c < count && tries < 80; tries++) { const s = lerp(t.from, t.to, 0.08 + 0.86 * hash(tries + t.i * 97, seed)); if (!free(s, r)) continue; busy.push([s - r, s + r]); list.push(make(s, c)); c++; } };
+      const pick = (list, count, r, make, seed, calm) => { for (let c = 0, tries = 0; c < count && tries < 200; tries++) { const s = lerp(t.from, t.to, 0.08 + 0.86 * hash(tries + t.i * 97, seed)); if (!free(s, r) || (calm && sharp(s - 20 * M, s + 20 * M) > calm)) continue; busy.push([s - r, s + r]); list.push(make(s, c)); c++; } };
       pick(falls, t.falls, 40 * M, s => ({ s }), 1);
-      pick(slides, t.slides, 45 * M, (s, c) => ({ a: s - (12 + 5 * c) * M, b: s + (12 + 5 * c) * M, keep: 20 + 3 * hash(s) }), 2);
+      pick(slides, t.slides, 45 * M, (s, c) => ({ a: s - (12 + 5 * c) * M, b: s + (12 + 5 * c) * M, keep: 15.5 + 2 * hash(s) }), 2);
       pick(rocks, t.rocks, 40 * M, s => ({ s }), 3);
-      pick(buses, t.buses, 60 * M, (s, c) => ({ s, parked: (c + t.i) % 2 === 0 }), 4);
+      pick(buses, t.buses, 60 * M, (s, c) => ({ s, parked: (c + t.i) % 2 === 0 }), 4, 0.0045); // ônibus nunca em curva fechada
     }
     for (const l of [gaps, slides]) l.sort((p, q) => p.a - q.a); for (const l of [falls, rocks, buses]) l.sort((p, q) => p.s - q.s);
   }
   const W = Settings.halfWidth;
   const gapAt = s => { for (const g of gaps) if (s > g.a && s < g.b) return g; return null; };
   function left(s) { // meia largura do lado do precipício: some quase toda nos desabamentos
-    let w = W + (wave(s / (28 * M), 5) - 0.35) * 2.2 * M + (wave(s / (4 * M), 6) - 0.5) * 0.5 * M;
-    for (const d of slides) if (s > d.a - 9 * M && s < d.b + 9 * M) w = lerp(w, d.keep - W, ease((s - d.a + 9 * M) / (9 * M)) * ease((d.b + 9 * M - s) / (9 * M)));
+    let w = W + 1.5 - 3 * s / LENGTH + (wave(s / (28 * M), 5) - 0.4) * 1.3 * M + (wave(s / (4 * M), 6) - 0.5) * 0.35 * M; // aperta mais perto do fim
+    for (const g of gaps) if (s > g.a && s < g.b + 75 * M) w += 1.3 * M * (1 - ease((s - g.b - 35 * M) / (40 * M))); // respiro no pouso
+    for (const o of buses) { const d = Math.abs(s - o.s) - (o.parked ? 14 : 56) * M; if (d < 14 * M) w = Math.max(w, lerp(w, Settings.bay - right(s), 1 - ease(Math.max(d, 0) / (14 * M)))); } // recuo para cruzar com o ônibus
+    for (const d of slides) if (s > d.a - 9 * M && s < d.b + 9 * M) w = lerp(w, d.keep - right(s), ease((s - d.a + 9 * M) / (9 * M)) * ease((d.b + 9 * M - s) / (9 * M)));
     return w;
   }
-  const right = s => W + (wave(s / (34 * M), 7) - 0.4) * 1.6 * M;
+  const right = s => W + (wave(s / (34 * M), 7) - 0.4) * 0.9 * M;
   // Altura do leito: mapa real + rampa antes do buraco + chegada um pouco mais baixa
   function level(s) {
     let y = mix(Y, s) + (wave(s / (11 * M), 8) - 0.5) * 0.55 + (wave(s / (5 * M), 9) - 0.5) * 0.28;
@@ -61,7 +63,7 @@ const Road = (() => {
     return y;
   }
   const tilt = s => clamp(bend(s) * 14, -0.03, 0.1); // curva para a montanha é inclinada para dentro
-  const VERGE = 1.1 * M;
+  const VERGE = 0.8 * M;
   // Perfil de lado a lado usado pela física e pela malha
   function profile(s, u) {
     const y = level(s), wl = left(s), g = gapAt(s); let h = y - u * tilt(s);
@@ -98,7 +100,13 @@ const Road = (() => {
   const nrm = new THREE.Vector3(), height = (x, z) => { const p = locate(x, z); return profile(p.s, p.u); };
   const wallHit = { d: 99, x: 0, z: 0 };
   const physics = {
-    solids: [], height,
+    solids: [],
+    // Nos saltos a estrada pode curvar enquanto o caminhão voa: o voo acompanha a curva, sem corrigir quem entrou torto
+    glide(b, dt) {
+      const { s } = locate(b.p.x, b.p.z); if (!gaps.some(g => s > g.a - 4 * M && s < g.b + 45 * M) || b.p.y < level(s)) return;
+      const go = b.v.x * -Math.sin(heading(s)) + b.v.z * -Math.cos(heading(s)); let turn = heading(s) - heading(s - go * dt); turn = Math.atan2(Math.sin(turn), Math.cos(turn)); if (Math.abs(turn) > 0.03) return;
+      const c = Math.cos(turn), k = Math.sin(turn), x = b.v.x; b.v.x = x * c + b.v.z * k; b.v.z = b.v.z * c - x * k; b.q.premultiply(new THREE.Quaternion(0, Math.sin(turn / 2), 0, Math.cos(turn / 2)));
+    }, height,
     normal(x, z) { const e = 0.5; return nrm.set(height(x - e, z) - height(x + e, z), 2 * e, height(x, z - e) - height(x, z + e)).normalize().clone(); },
     // Paredão da montanha e a beirada de lá do buraco, para quem pula curto
     wall(x, z, y) {
