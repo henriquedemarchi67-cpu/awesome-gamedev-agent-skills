@@ -7,40 +7,41 @@ const makeWorld = img => {
   const wallU = (s, h) => { const g = sd(s); return g * Road.wallU(s, h, g); }; // com sinal: o lado da montanha
   const fall = s => Math.min(-climb(s, -sd(s)), 45 * M); // quanto desce a encosta detalhada do lado do vazio
   const dropA = (s, d, sg) => Math.min(half(s, sg) + VERGE + d * 0.385 + bulge(s + 40 * M, d) * 0.55 * ease(d / (6 * M)), extent(s, sg) - 2 * M);
-  const FACE = [0, 0.03, 0.08, 0.16, 0.27, 0.4, 0.55, 0.72, 0.88, 1], DROP = [1.2, 3, 6, 10, 16, 24, 34, 45], LANE = [-1, -0.97, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 0.97, 1], K = 15, COLS = 2 * (K + 2) + LANE.length;
+  const DROP = [1.2, 3, 6, 10, 16, 24, 34, 45], LANE = [-1, -0.97, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 0.97, 1], K = 15, COLS = 2 * (K + 2) + LANE.length;
   const lamps = []; for (const c of Road.covers) if (c.kind === 'tunnel') for (let s = c.a + 9 * M; s < c.b - 5 * M; s += 26 * M) lamps.push({ s, u: c.side * (half(s, c.side) * 0.55), y: level(s) + c.roof - 0.9 });
   const glow = s => { let g = 0; for (const l of lamps) { const d = (s - l.s) / (6.5 * M); if (d * d < 9) g = Math.max(g, Math.exp(-d * d)); } return g; };
   const wetAt = s => Road.falls.reduce((w, f) => Math.max(w, Math.exp(-(((s - f.s) / (9 * M)) ** 2))), 0);
   // Um lado da estrada, da beira para fora: afastamento, altura, pesos (terra, pedra, mato) e sombra
   function flankCols(s, sg, y) {
-    const w = half(s, sg), e = extent(s, sg), r = climb(s, sg), kw = wallness(s, sg), kd = dropness(s, sg), ks = Math.max(1 - kw - kd, 0), top = crest(s, sg), g = Road.gapAt(s), dep = Math.min(-r, 45 * M), deep = ease((-r / M - 30) / 15), out = [], a1 = kw ? Road.wallU(s, top, sg) : 0, edgeH = profile(s, sg * w), low = kd ? profile(s, sg * (w + VERGE)) : 0, roofed = Road.covered(s).c && Road.covered(s).k;
+    const w = half(s, sg), e = extent(s, sg), r = climb(s, sg), kw = wallness(s, sg), kd = dropness(s, sg), ks = Math.max(1 - kw - kd, 0), top = crest(s, sg), g = Road.gapAt(s), dep = Math.min(-r, 45 * M), deep = ease((-r / M - 30) / 15), out = [], a1 = kw ? Road.wallU(s, top, sg) : 0, edgeH = profile(s, sg * w), T = Math.min(kw ? Road.talus(s) : 0, top * 0.25), face = j => j < 3 ? T * j / 2 : j === 3 ? Math.min(T + 1.3 * M, top * 0.45) : lerp(Math.min(T + 1.3 * M, top * 0.45), top, [0.1, 0.24, 0.42, 0.62, 0.82, 1][j - 4]), low = kd ? profile(s, sg * (w + VERGE)) : 0, roofed = Road.covered(s).c && Road.covered(s).k;
     for (let j = 0; j < K; j++) {
-      let a = 0, h = 0, R = 0, G = 0, D = 0, ao = 0; const add = (k, pa, ph, d, q, c, o) => { a += k * pa; h += k * ph; D += k * d; R += k * q; G += k * c; ao += k * o; };
-      if (kw) { if (j < 10) { const f = FACE[j], hh = f * top, n = wave(s / (11 * M) + f * 2, 30) * 0.6 + wave(s / (4 * M), 31 + Math.round(f * 9)) * 0.4; add(kw, Road.wallU(s, hh, sg), (f ? y : edgeH) + hh + (f ? 0 : 0.3), 0, 1, clamp(n * 1.5 - 0.42 + f * 0.35, 0, 1), 0.55 + 0.45 * ease(hh / (6 * M))); } else { const t = [0.12, 0.3, 0.5, 0.75, 1][j - 10]; add(kw, lerp(a1, e, t), lerp(y + top, y + r + 0.4 * M, t), 0, 0.35 + 0.3 * wave(s / (9 * M), 60 + j), 0.9, 1); } }
-      if (kd) { if (j < 2) add(kd, w + VERGE * (j + 1) / 2, profile(s, sg * (w + VERGE * (j + 1) / 2)), j ? 0 : 0.15, g ? 1 : 0.15 * j, g ? 0 : 1, g ? 0.5 : 1); else if (j < 10) { const i = j - 2, d = DROP[i] / 45 * dep, n = wave(s / (13 * M), 16 + i), a0 = lerp(w + VERGE, e, ((i + 1) / 13) ** 1.1), a2 = dropA(s, d, sg); add(kd, lerp(a0, a2, deep), lerp(profile(s, sg * a0), Math.min(y - d, low - i * 0.6 * M), deep), 0, 0.75 + 0.5 * n, 0.95 - n * 0.9 + (i < 2 ? 0.5 : 0), 0.78 + 0.22 * ease(1 - i / 8)); } else { const t = (j - 9) / 5, a0 = lerp(w + VERGE, e, ((j - 1) / 13) ** 1.1), a2 = lerp(dropA(s, 45 * M, sg), e, t); add(kd, lerp(a0, a2, deep), lerp(profile(s, sg * a0), lerp(y - 45 * M, Math.min(y + r, y - 45 * M), t), deep), 0, 0.3, 0.9, 0.9); } }
-      if (ks) { const t = ((j + 1) / K) ** 1.2, x = lerp(w, e, t); add(ks, x, profile(s, sg * x), 0.35 * (1 - t), 0.15 + 0.25 * wave(s / (9 * M), 70 + j), 0.5 + 0.5 * ease(t * 4), 1); }
-      out.push({ u: sg * Math.min(a, e), h, a: D + G * (1 - LUSH) * 0.8, b: R, c: G * LUSH, ao: roofed ? ao * (1 - 0.35 * roofed) : ao });
+      let a = 0, h = 0, R = 0, G = 0, D = 0, ao = 0, B = 0; const add = (k, pa, ph, d, q, c, o) => { a += k * pa; h += k * ph; D += k * d; R += k * q; G += k * c; ao += k * o; };
+      if (kw) { if (j < 10) { const hh = face(j), f = top ? hh / top : 0, n = wave(s / (11 * M) + f * 2, 30) * 0.6 + wave(s / (4 * M), 31 + Math.round(f * 9)) * 0.4; add(kw, Road.wallU(s, hh, sg), lerp(edgeH, y, Math.min(j / 2, 1)) + hh, [1, 0.75, 0.38, 0.1][j] || 0, [0.12, 0.5, 0.9][j] ?? 1, clamp(n * 1.5 - 0.42 + f * 0.35, 0, 1) * (j < 3 ? 0.6 : 1), 0.72 + 0.28 * ease(hh / (5 * M))); } else { const t = [0.12, 0.3, 0.5, 0.75, 1][j - 10]; add(kw, lerp(a1, e, t), lerp(y + top, y + r + 0.4 * M, t), 0, 0.35 + 0.3 * wave(s / (9 * M), 60 + j), 0.9, 1); B += kw * t; } }
+      if (kd) { if (j < 2) add(kd, w + VERGE * (j + 1) / 2, profile(s, sg * (w + VERGE * (j + 1) / 2)), j ? 0 : 0.15, g ? 1 : 0.15 * j, g ? 0 : 1, g ? 0.5 : 1); else if (j < 10) { const i = j - 2, d = DROP[i] / 45 * dep, n = wave(s / (13 * M), 16 + i), a0 = lerp(w + VERGE, e, ((i + 1) / 13) ** 1.1), a2 = dropA(s, d, sg); add(kd, lerp(a0, a2, deep), lerp(profile(s, sg * a0), Math.min(y - d, low - i * 0.6 * M), deep), 0, 0.75 + 0.5 * n, 0.95 - n * 0.9 + (i < 2 ? 0.5 : 0), 0.78 + 0.22 * ease(1 - i / 8)); B += kd * lerp((i + 1) / 13, 0, deep); } else { const t = (j - 9) / 5, a0 = lerp(w + VERGE, e, ((j - 1) / 13) ** 1.1), a2 = lerp(dropA(s, 45 * M, sg), e, t); add(kd, lerp(a0, a2, deep), lerp(profile(s, sg * a0), lerp(y - 45 * M, Math.min(y + r, y - 45 * M), t), deep), 0, 0.3, 0.9, 0.9); B += kd * lerp((j - 1) / 13, t, deep); } }
+      if (ks) { const t = ((j + 1) / K) ** 1.2, x = lerp(w, e, t); add(ks, x, profile(s, sg * x), 0.35 * (1 - t), 0.15 + 0.25 * wave(s / (9 * M), 70 + j), 0.5 + 0.5 * ease(t * 4), 1); B += ks * ease((t - 0.1) / 0.75); }
+      out.push({ u: sg * Math.min(a, e), h, a: D + G * (1 - LUSH) * 0.8, b: R, c: G * LUSH, ao: roofed ? ao * (1 - 0.35 * roofed) : ao, land: B });
     }
     // Depois da encosta: um pedaço deitado no morro de verdade e uma saia para baixo, que escondem a emenda
-    const l = out[K - 1], more = (e > 26.5 * M ? 9 : 0.9) * M, p = at(s, sg * (e + more)), n = natural(p.x, p.z) + 0.35 * M; out.push({ ...l, u: sg * (e + more), h: more > 2 * M ? n : l.h }, { ...l, u: sg * (e + more), h: (more > 2 * M ? n : l.h) - 12 * M }); return out;
+    const l = out[K - 1], more = (e > 26.5 * M ? 9 : 0.9) * M, p = at(s, sg * (e + more)), n = natural(p.x, p.z) + 0.35 * M; l.land = 1; out.push({ ...l, u: sg * (e + more), h: more > 2 * M ? n : l.h }, { ...l, u: sg * (e + more), h: (more > 2 * M ? n : l.h) - 12 * M }); return out;
   }
   // Uma fatia inteira, da esquerda para a direita
   function row(s) {
     const y = level(s), g = Road.gapAt(s), br = Road.bridgeAt(s), out = flankCols(s, -1, y).reverse(), wet = wetAt(s), gl = glow(s), dark = Road.covered(s), shade = dark.c ? 1 - 0.3 * dark.k : 1, sink = br ? Math.min(Math.min(s - br.a, br.b - s) * 5, 13 * M) : 0;
-    for (const k of LANE) { const u = k * half(s, k < 0 ? -1 : 1), e = Math.abs(k), kw = wallness(s, k < 0 ? -1 : 1), bare = g || sink > 1; out.push({ u, h: profile(s, u) - (e < 0.99 ? sink : sink * 0.8), a: bare ? 0 : 1.1 - ease((e - 0.78) / 0.22) * 0.85 * LUSH, b: bare ? 1 : 0, c: bare ? 0 : ease((e - 0.8) / 0.2) * 0.75 * LUSH, ao: (g ? 0.45 : e > 0.9 ? lerp(1, 0.72, kw) : 1) * shade }); }
-    out.push(...flankCols(s, 1, y)); let arc = 0; const res = []; out.forEach((o, i) => { const p = at(s, o.u); if (i) { const q = out[i - 1]; arc += Math.hypot(o.u - q.u, o.h - q.h); } const a = Math.abs(o.u); res.push([p.x, o.h, p.z, arc / M, o.u / M, o.a, o.b, o.c, wet * (a < W + 8 * M ? 1 : 0), o.ao, gl * clamp(1.3 - a / (7 * M), 0, 1)]); });
+    for (const k of LANE) { const u = k * half(s, k < 0 ? -1 : 1), e = Math.abs(k), kw = wallness(s, k < 0 ? -1 : 1), bare = g || sink > 1; out.push({ u, h: profile(s, u) - (e < 0.99 ? sink : sink * 0.8), a: bare ? 0 : 1.1 - ease((e - 0.78) / 0.22) * 0.85 * LUSH * (1 - 0.85 * kw), b: bare ? 1 : 0, c: bare ? 0 : ease((e - 0.8) / 0.2) * 0.75 * LUSH * (1 - 0.85 * kw), ao: (g ? 0.45 : e > 0.9 ? lerp(1, 0.72, kw) : 1) * shade }); }
+    out.push(...flankCols(s, 1, y)); let arc = 0; const res = []; out.forEach((o, i) => { const p = at(s, o.u); if (i) { const q = out[i - 1]; arc += Math.hypot(o.u - q.u, o.h - q.h); } const a = Math.abs(o.u); res.push([p.x, o.h, p.z, arc / M, o.u / M, o.a, o.b, o.c, wet * (a < W + 8 * M ? 1 : 0), o.ao, gl * clamp(1.3 - a / (7 * M), 0, 1), o.land || 0]); });
     const mid = res[K + 2 + 6][3]; for (const r of res) r[3] -= mid; return res;
   }
+  // O começo de s em cada malha é múltiplo de 800 m, que cabe nos 160 m das marcas de pneu e no tamanho de cada textura
   // Costura fatias numa malha; a primeira e a última só servem para a luz emendar, quando open = false
   function weave(rows, ss, s0, open = false) {
-    const n = rows.length, C = rows[0].length, pos = [], nor = [], way = [], mat = [], dim = [], idx = [], a = V(), b = V(), base = Math.floor(s0 / (400 * M) + 1e-6) * 400 * M, lo = open ? 0 : 1, hi = open ? n : n - 1;
+    const n = rows.length, C = rows[0].length, pos = [], nor = [], way = [], mat = [], dim = [], idx = [], a = V(), b = V(), base = Math.floor(s0 / (800 * M) + 1e-6) * 800 * M, lo = open ? 0 : 1, hi = open ? n : n - 1;
     const P = (r, c, o) => o.fromArray(rows[clamp(r, 0, n - 1)][c]), x = V(), y = V();
     for (let r = lo; r < hi; r++) for (let c = 0; c < C; c++) {
       const q = rows[r][c]; x.copy(P(r + 1, c, a).sub(P(r - 1, c, b))); y.copy(P(r, Math.min(c + 1, C - 1), a).sub(P(r, Math.max(c - 1, 0), b))); y.cross(x).normalize(); if (!open && y.y < -0.25) y.y = -0.25;
-      pos.push(q[0], q[1], q[2]); nor.push(y.x, y.y, y.z); way.push((ss[r] - base) / M, q[3], q[4]); mat.push(q[5], q[6], q[7], q[8]); dim.push(q[9], q[10]);
+      pos.push(q[0], q[1], q[2]); nor.push(y.x, y.y, y.z); way.push((ss[r] - base) / M, q[3], q[4]); mat.push(q[5], q[6], q[7], q[8]); dim.push(q[9], q[10], ss[r] / M, q[11] || 0);
       if (r < hi - 1 && c < C - 1) { const i = (r - lo) * C + c; idx.push(i, i + 1, i + C, i + 1, i + C + 1, i + C); }
     }
-    const g = new THREE.BufferGeometry(), f = (k, v, s) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); f('position', pos, 3); f('normal', nor, 3); f('way', way, 3); f('mat', mat, 4); f('dim', dim, 2); g.setIndex(idx); g.computeBoundingSphere(); return g;
+    const g = new THREE.BufferGeometry(), f = (k, v, s) => g.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); f('position', pos, 3); f('normal', nor, 3); f('way', way, 3); f('mat', mat, 4); f('dim', dim, 4); g.setIndex(idx); g.computeBoundingSphere(); return g;
   }
   const ribbon = (stations, s0) => weave(stations.map(row), stations, s0);
   const EDGES = [...Road.gaps, ...Road.bridges].flatMap(g => [g.a - 0.05, g.a + 1, g.a + 9, g.b - 9, g.b - 1, g.b + 0.05]);
@@ -73,6 +74,18 @@ const makeWorld = img => {
     if (sg < 0) for (const r of rows) r.reverse(); const m = new THREE.Mesh(weave(rows, ss, o.a, true), Fx.rockAll); m.castShadow = m.receiveShadow = true; return m;
   }
 
+  // ---------------------------------------------------------------- pedras soltas no pé do paredão e na beira, dentro da malha da estrada: não custam desenho a mais
+  const rise = (s, u) => { const g = Math.sign(u), a = Math.abs(u); let h = 0; while (h < 4 * M && Road.wallU(s, h + 0.15 * M, g) < a) h += 0.15 * M; return h; }; // altura do monte neste ponto
+  const SHARDS = Array.from({ length: 6 }, (_, k) => { const g = new THREE.IcosahedronGeometry(1, k < 3 ? 1 : 0), p = g.attributes.position, v = V(), fx = 0.75 + 0.5 * hash(k, 71), fz = 0.75 + 0.5 * hash(k, 72); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 0.78 + 0.4 * hash(Math.round(v.x * 50) + Math.round(v.y * 50) * 7 + Math.round(v.z * 50) * 13, 73 + k); p.setXYZ(i, v.x * n * fx, v.y * n * 0.72, v.z * n * fz); } g.computeVertexNormals(); return g; });
+  function rubble(i) {
+    const a = i * CH, len = Math.min(CH, LENGTH - a), base = Math.floor(a / (800 * M) + 1e-6) * 800 * M, pos = [], nor = [], way = [], mat = [], dim = [], m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = V(), w = V(); let k = i * 777; const r = () => hash(k++, 74);
+    const put = (s, u, h, size) => { const g = SHARDS[size > 0.3 * M ? Math.floor(r() * 3) : 3 + Math.floor(r() * 3)], P = g.attributes.position, Q = g.attributes.normal, c = at(s, u), moss = r() * 0.5 * LUSH; q.setFromEuler(e.set(r() * 0.7, r() * 6.28, r() * 0.7)); m.compose(tmp.set(c.x, h + size * 0.22, c.z), q, w.set(size, size, size)); const x0 = tmp.x, z0 = tmp.z, y0 = tmp.y;
+      for (let j = 0; j < P.count; j++) { v.fromBufferAttribute(P, j).applyMatrix4(m); pos.push(v.x, v.y, v.z); const up = (v.y - y0) / size; way.push((s - base + v.x - x0) / M, (u + v.z - z0 + v.y - y0) / M, u / M); v.fromBufferAttribute(Q, j).applyQuaternion(q); nor.push(v.x, v.y, v.z); mat.push(0.12, 1, Math.max(up, 0) * moss, 0); dim.push(0.62 + 0.38 * clamp(up + 0.6, 0, 1), 0, s / M, 0); } };
+    for (let n = 0; n < 64 * len / CH; n++) { const s = a + r() * len, g = r() < 0.5 ? -1 : 1, x = r(), y = r(); if (Road.gapAt(s) || Road.bridgeAt(s) || Road.covered(s).c) continue; const h = half(s, g), size = (0.1 + 0.42 * y ** 4) * M;
+      if (wallness(s, g) > 0.8) { const u = h + Road.talus(s) * x ** 1.4 + size * 0.6; put(s, g * u, level(s) + rise(s, g * u), size); } else if (n % 2) { const u = h + VERGE * (0.15 + 1.1 * x); put(s, g * u, profile(s, g * u), size * 0.8); } else if (wallness(s, g) + dropness(s, g) < 0.1) { const u = lerp(h + 2 * M, extent(s, g) - 2 * M, x); put(s, g * u, profile(s, g * u), size * 2.1); } }
+    const o = new THREE.BufferGeometry(), f = (k, v, s) => o.setAttribute(k, new THREE.Float32BufferAttribute(v, s)); f('position', pos, 3); f('normal', nor, 3); f('way', way, 3); f('mat', mat, 4); f('dim', dim, 4); o.setIndex(Array.from({ length: pos.length / 3 }, (_, j) => j)); return o;
+  }
+
   // ---------------------------------------------------------------- mata
   const card = (() => { const p = [], n = [], uv = [], idx = []; for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI + 0.3, c = Math.cos(a), s = Math.sin(a), lean = 0.12 * (k - 1); for (const [x, y] of [[-0.5, 0], [0.5, 0], [0.5, 1], [-0.5, 1]]) { p.push(x * c - s * lean * y, y, x * s + c * lean * y); const m = V(x * c * 1.3, 0.35 + y * 0.9, x * s * 1.3).normalize(); n.push(m.x, m.y, m.z); uv.push(x + 0.5, y); } const o = k * 4; idx.push(o, o + 1, o + 2, o, o + 2, o + 3); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; })();
   // Lugar de cada planta na folha de recortes
@@ -86,7 +99,7 @@ const makeWorld = img => {
     const roofed = s => Road.covered(s).c;
     many('verge', (s, q) => { if (bare(s)) return; const g = -sd(s), u = half(s, g) + VERGE * rr(-0.35, 1.25); put(q, s, g * u, profile(s, g * Math.min(u, half(s, g) + VERGE)) - 0.3, rr(0.9, 1.7), rr(0.45, 1.05)); });
     many('edge', (s, q) => { if (bare(s)) return; const g = -sd(s), u = half(s, g) + VERGE * rr(0.3, 1.4); put(q, s, g * u, profile(s, g * Math.min(u, half(s, g) + VERGE)) - 0.6, rr(1.2, 2.2), rr(0.7, 1.3)); });
-    many('foot', (s, q) => { if (bare(s) || roofed(s)) return; const g = sd(s); put(q, s, g * (half(s, g) + rr(-0.5, 2.2)), level(s) - 0.3, rr(0.9, 1.8), rr(0.4, 1)); });
+    many('foot', (s, q) => { if (bare(s) || roofed(s)) return; const g = sd(s); const u = half(s, g) + rr(-0.5, 4); put(q, s, g * u, level(s) + rise(s, g * u) - 0.3, rr(0.9, 1.8), rr(0.4, 1)); });
     many('vine', (s, q) => { const c = roofed(s) ? Road.covered(s) : null, t = rr(2, 7.5); if (c && c.c) { const g = -c.c.side; if (c.k > 0.9) put(q, s, g * (half(s, g) + 1.6 * M), level(s) + c.c.roof + 1.4 * M - t * M * 0.35, rr(0.9, 2), t * 0.45); return; } const h = crest(s) * rr(0.2, 1); if (crest(s) > 8 * M) put(q, s, wallU(s, h) - sd(s) * 0.5, level(s) + h - t * M * 0.85, rr(1.1, 2.6), t); });
     many('wall', (s, q) => { if (roofed(s) || crest(s) < 3 * M) return; const h = crest(s) * rr(0.06, 1) ** 0.8; put(q, s, wallU(s, h) - sd(s) * 0.2, level(s) + h - 2, rr(1.6, 4), rr(1.2, 3)); });
     many('top', (s, q) => { const g = sd(s), top = crest(s), u0 = Math.abs(wallU(s, top)), e = extent(s, g), f = rr(0.05, 0.95); if (roofed(s) || wallness(s, g) < 0.9) return; big(q, s, g * lerp(u0, e, f), lerp(level(s) + top, level(s) + climb(s, g), f) - 1.2 * M, q === 'thorn' ? rr(2, 4) : rr(5, 11)); });
@@ -169,7 +182,7 @@ const makeWorld = img => {
       m.castShadow = a === null || k > 0; m.onBeforeShadow = () => { m.count = a === null ? n : k; }; m.onAfterShadow = () => { m.count = n; }; m.count = n; m.visible = n > 0; if (n) { m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere(); } }
   }
   const visibleAt = s => seenKey === 'tudo' || !seenKey || seenKey.split(',').some(c => sees(+c)[part(s)]);
-  function chunk(i) { const g = new THREE.Group(), m = new THREE.Mesh(ribbon(stationsFor(i, DS), i * CH), Fx.strip); m.receiveShadow = m.castShadow = true; g.add(m); g.userData.green = () => { g.add(plants(i, Fx.level === 0 ? 0.55 : Fx.level === 1 ? 0.8 : 1)); g.userData.green = null; }; for (const f of Road.falls) if (part(f.s) === i) g.add(cascade(f)); return g; }
+  function chunk(i) { const g = new THREE.Group(), m = new THREE.Mesh(join([ribbon(stationsFor(i, DS), i * CH), rubble(i)]), Fx.strip); m.receiveShadow = m.castShadow = true; g.add(m); g.userData.green = () => { g.add(plants(i, Fx.level === 0 ? 0.55 : Fx.level === 1 ? 0.8 : 1)); g.userData.green = null; }; for (const f of Road.falls) if (part(f.s) === i) g.add(cascade(f)); return g; }
   function drop(i) { const g = near.get(i); group.remove(g); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); }); near.delete(i); seenKey = ''; }
   const land = makeTerrain(img), trash = []; group.add(land.mesh);
   return {

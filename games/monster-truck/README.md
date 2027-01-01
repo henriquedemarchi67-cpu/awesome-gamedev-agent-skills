@@ -55,11 +55,14 @@ e o resto segue a estrada da região.
 | `physics.js` | suspensão, pneus e batidas |
 | `terrain.js` | a serra: geometry clipmaps e texture splatting |
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
-| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; texturas de `tools/build_textures.py` |
+| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; pedra, cascalho e mato vêm de fotos (`tools/build_photos.py`), o resto de `tools/build_textures.py` |
 | `game.js` | direção, quedas, trânsito, câmera, sons e telas |
 
 Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 2>` (estrutura) e, com mais um número, o piloto
 automático num trecho. As pistas são `morte`, `fadas`, `teto`, `janelas` e `curvas`. Para abrir, sirva `web/` por HTTP.
+
+**Texturas de foto (CC0, Poly Haven):** rock_face_03 (Dario Barresi e Rico Cilliers), mossy_rock (Rob Tuytel),
+rocky_trail (Amal Kumar) e leafy_grass (Charlotte Baglioni).
 
 **Créditos dos dados, que precisam continuar visíveis no jogo:** estrada © colaboradores do OpenStreetMap
 (ODbL), via Overture Maps; relevo Terrain Tiles, no AWS Open Data; foto com dados Copernicus Sentinel modificados.

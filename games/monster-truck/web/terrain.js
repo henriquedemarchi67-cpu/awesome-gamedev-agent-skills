@@ -50,6 +50,7 @@ const makeTerrain = img => {
   tile.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tile.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => i % 3 === 1 ? 1 : 0), 3)); tile.setIndex(idx);
   const inst = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), box = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); inst.setUsage(THREE.DynamicDrawUsage); box.setUsage(THREE.DynamicDrawUsage); tile.setAttribute('tile', inst); tile.setAttribute('hole', box);
   const u = { uEye: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4(west, north, cell, 0) }, uNearN: { value: new THREE.Vector2(near.nx, near.ny) }, uFar: { value: new THREE.Vector4(fwest, fwest, fcell, 0) }, uFarN: { value: new THREE.Vector2(far.nx, far.ny) }, uH0: { value: H0 }, uSnow: { value: new THREE.Vector2(((L.snow || 9000) - BASE) * M, 420 * M) }, uLand: { value: new THREE.Vector3(...(L.land || [0.86, 0.84, 0.9])) }, uBlend: { value: new THREE.Vector3(...(L.splat || [1, 1, 1])) } }; for (const k in maps) u[k] = { value: maps[k] };
+  for (const k of ['uNear', 'uNearN', 'uSnow', 'uLand', 'uBlend', 'nNear', 'pNear']) Fx.u[k].value = u[k].value; // a beira da estrada pinta com os mesmos mapas
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.55 });
   const HEIGHT = `uniform highp sampler2D hNear, hFar; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN;
     float tap(highp sampler2D t, vec2 g, int m){ vec2 q = g / float(1 << m), i = floor(q), f = q - i; ivec2 a = ivec2(i), e = textureSize(t, m) - 1; ivec2 o = clamp(a, ivec2(0), e), p = clamp(a + 1, ivec2(0), e); return mix(mix(texelFetch(t, o, m).r, texelFetch(t, ivec2(p.x, o.y), m).r, f.x), mix(texelFetch(t, ivec2(o.x, p.y), m).r, texelFetch(t, p, m).r, f.x), f.y); }
@@ -62,22 +63,9 @@ const makeTerrain = img => {
       .replace('#include <begin_vertex>', `vec2 base = tile.xy + position.xz * tile.z; float halfw = 64. * tile.z; vec2 dd = abs(base - uEye.xz) / halfw; float morph = clamp((max(dd.x, dd.y) - .72) / .2, 0., 1.);
         vec2 odd = fract((base - 0.01 * tile.z * 0.) / (tile.z * 2.) + .001); odd = step(.25, odd) * step(odd, vec2(.75)); base -= odd * tile.z * morph;
         vec3 transformed = vec3(base.x, ground(base, tile.z * exp2(morph)), base.y); vXZ = base; vHole = hole; vY = transformed.y;`);
-    s.fragmentShader = `varying vec2 vXZ; varying vec4 vHole; varying float vY; uniform sampler2D nNear, nFar, pNear, pFar, t_rock, t_rockN, t_gravel, t_green, t_canopy, t_noise; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN, uSnow; uniform vec3 uSunC, uLand, uBlend, uRock, uDirt, uGreen; uniform float uWet; float gSun, gRough; vec3 gN;
-      float luma(vec3 c){ return dot(c, vec3(.3, .6, .1)); }\n` + s.fragmentShader
+    s.fragmentShader = `#define FAR\nvarying vec2 vXZ; varying vec4 vHole; varying float vY; uniform sampler2D nNear, nFar, pNear, pFar, t_rock, t_rockN, t_gravel, t_green, t_canopy, t_noise; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN, uSnow; uniform vec3 uSunC, uLand, uBlend, uRock, uDirt, uGreen; uniform float uWet, uFine, uLush; float gSun, gRough; vec3 gN;\n` + Fx.STONE + Fx.LAND + s.fragmentShader
       .replace('#include <clipping_planes_fragment>', 'if (vXZ.x > vHole.x && vXZ.x < vHole.z && vXZ.y > vHole.y && vXZ.y < vHole.w) discard;')
-      .replace('#include <color_fragment>', `
-        vec2 w = vXZ, p = w / ${M.toFixed(1)}, a = ((w - uNear.xy) / uNear.z + .5) / uNearN, b = ((w - uFar.xy) / uFar.z + .5) / uFarN; vec2 e = min(a, 1. - a) * uNearN; float k = smoothstep(1., 9., min(e.x, e.y)), far = length(vViewPosition) / ${M.toFixed(1)}, near = 1. - smoothstep(160., 1400., far);
-        vec4 m = texture2D(nFar, b), ph = texture2D(pFar, b); if (k > 0.) { m = mix(m, texture2D(nNear, a), k); ph = mix(ph, texture2D(pNear, a), k); }
-        vec3 N; N.xz = (m.xy * 255. - 128.) / 127.; N.y = sqrt(max(1. - dot(N.xz, N.xz), .01)); gSun = ph.a;
-        vec4 n1 = texture2D(t_noise, p / 410.), n2 = texture2D(t_noise, p / 61.); float slope = 1. - N.y, grain = n2.r - .5, alt = vY / ${M.toFixed(1)};
-        // Pesos das camadas: pedra no íngreme, cascalho no pé e nas grotas, mato e copa onde a foto é verde, neve no alto
-        float veg = clamp(m.b * 1.15 + grain * .35, 0., 1.), flow = m.a; vec4 g; g.x = smoothstep(.2, .46, slope + grain * .22 + (n1.g - .5) * .12); g.z = veg * (1. - g.x * .7); g.y = max(1. - g.x - g.z, 0.) + flow * .35; g.w = 0.; float snow = smoothstep(uSnow.x, uSnow.x + uSnow.y, vY + grain * 260. * ${M.toFixed(1)} + N.z * 90. * ${M.toFixed(1)}) * (1. - smoothstep(.34, .62, slope + grain * .2)); g.xyz *= uBlend;
-        vec2 side = abs(N.x) > abs(N.z) ? vec2(p.y, alt) : vec2(p.x, alt); vec3 rn = texture2D(t_rockN, side / 46.).rgb, rc = texture2D(t_rock, side / 46.).rgb; float cn = texture2D(t_canopy, p / 64.).r, big = texture2D(t_canopy, p.yx / 190. + .4).r; vec3 gc = texture2D(t_gravel, p / 21.).rgb, mc = texture2D(t_green, p / 17.).rgb;
-        vec3 q = g.xyz * (vec3(rn.b, luma(gc) * 1.6, cn) + .3); float top = max(q.x, max(q.y, q.z)) - .22; q = max(q - top, 0.); q /= q.x + q.y + q.z;
-        vec3 land = ph.rgb * uLand, tone = (rc / .36) * q.x + (gc / .26) * q.y + mix(mc / .2, vec3(cn * 1.75), .8) * q.z, own = rc * uRock * q.x + gc * uDirt * q.y + mc * uGreen * (.5 + cn) * q.z;
-        vec3 body = land * mix(vec3(1.), tone, .35 + .5 * near); body = mix(body, own * 1.15, near * .55 * (1. - q.z * .5)); body *= mix(1., big * 1.6, .45 * q.z) * (.78 + .44 * n1.r);
-        float river = smoothstep(.74, .84, flow) * (1. - smoothstep(.1, .2, slope)) * k; body = mix(body, vec3(.16, .2, .19) + .5 * smoothstep(.52, .7, n2.g), river); gRough = mix(1., .25, river);
-        body = mix(body, vec3(.86, .9, .96) * (.85 + .2 * n2.g), snow); diffuseColor.rgb = body; gN = N; vec3 bump = (abs(N.x) > abs(N.z) ? vec3(0., rn.y * 2. - 1., rn.x * 2. - 1.) : vec3(rn.x * 2. - 1., rn.y * 2. - 1., 0.)) * q.x * 1.1 * (1. - snow); vec2 cg = vec2(dFdx(cn), dFdy(cn)); gN = normalize(gN + bump * (.3 + .7 * near) + vec3(n2.r - .5, 0., n2.g - .5) * .5 * near);`)
+      .replace('#include <color_fragment>', `vec3 P = vec3(vXZ.x, vY, vXZ.y) / ${M.toFixed(1)}, body, bd; landAt(P, dFdx(P), dFdy(P), length(vViewPosition) / ${M.toFixed(1)}, body, gN, bd, gRough, gSun); diffuseColor.rgb = body;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;');
@@ -99,7 +87,7 @@ const makeTerrain = img => {
     }
     tile.instanceCount = count = n; inst.needsUpdate = box.needsUpdate = true;
   }
-  return { mesh, update, get tiles() { return count; }, maps, mat, free() { tile.dispose(); mat.dispose(); for (const k in maps) maps[k].dispose(); } };
+  return { mesh, update, get tiles() { return count; }, maps, mat, free() { Fx.u.nNear.value = Fx.u.pNear.value = null; tile.dispose(); mat.dispose(); for (const k in maps) maps[k].dispose(); } };
 };
 
 // Baixa os mapas de uma pista; cada uma só vem quando é escolhida

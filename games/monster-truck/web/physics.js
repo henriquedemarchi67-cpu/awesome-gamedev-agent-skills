@@ -38,6 +38,7 @@ const Physics = (() => {
       const ox = mount.x + right.x * x - fwd.x * z, oy = mount.y + right.y * x - fwd.y * z, oz = mount.z + right.z * x - fwd.z * z;
       let t = sag + 1.4; // distância do eixo até o chão, por aproximação
       for (let n = 0; n < 4; n++) t += (oy - up.y * t - venue.height(ox - up.x * t, oz - up.z * t)) / Math.max(up.y, 0.5) * 0.9;
+      if (Math.abs(oy - up.y * t - venue.height(ox - up.x * t, oz - up.z * t)) > 1.5) continue; // a conta não fechou (beira de degrau): não há chão aqui
       if (t - sag < -4) continue; // chão muito acima da roda é parede, não piso
       if (t - sag < out.length) Object.assign(out, { length: t - sag, x: ox - up.x * t, z: oz - up.z * t, hit: true });
     }

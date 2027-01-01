@@ -24,6 +24,7 @@ def mix(a, b, t): return a * (1 - t[..., None]) + b * t[..., None]
 def rgb(h): return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255.
 def st(a, lo, hi): t = np.clip((a - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t)
 def save(name, c, h, k):                                    # cor + relevo (normal em rg, altura em b)
+    if name in ('rock', 'gravel', 'green', 'cliff'): return  # estas vêm de fotos: tools/build_photos.py
     gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; l = np.sqrt(gx ** 2 + gy ** 2 + 1)
     Image.fromarray((np.clip(c, 0, 1) * 255).astype('uint8')).save(f'{OUT}/{name}.jpg', quality=84)
     Image.fromarray((np.stack([-gx / l * .5 + .5, gy / l * .5 + .5, h], -1).clip(0, 1) * 255).astype('uint8')).save(f'{OUT}/{name}-n.jpg', quality=86)

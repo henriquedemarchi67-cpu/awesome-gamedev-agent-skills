@@ -4,7 +4,6 @@ const Settings = {
   gravity: 90,
   halfWidth: 10.4,   // metade da largura da estrada, do meio até a beira; o caminhão tem 13,2 de largura
   truck: { speed: 112, accel: 66, grip: 1.6 },
-  // width: largura da estrada; gap: largura dos buracos; more: quantidade de perigos; time: folga na meta de tempo
   levels: [ // width: largura da pista; free: folga mínima ao lado do entulho, em metros; gap: buracos; more: perigos; time: medalha
     { id: 'normal', name: 'Normal', free: 0.9, width: 1, gap: 1, more: 1, time: 1, about: 'A estrada de verdade, com buracos' },
     { id: 'dificil', name: 'Difícil', free: 0.75, width: 0.92, gap: 1.14, more: 1.4, time: 0.95, about: 'Mais estreita, com mais perigos' },

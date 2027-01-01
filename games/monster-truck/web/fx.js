@@ -11,7 +11,7 @@ const Fx = (() => {
     vec4 mist(vec3 w){ vec3 d = w - cameraPosition; float l = length(d); float f = 1. - exp(-l * fogDensity * (1. + .9 * clamp(-d.y / 1100., 0., 1.))); vec3 c = fogColor * (.94 + .5 * pow(max(dot(d / l, vec3(${SUN.toArray().map(v => v.toFixed(3))})), 0.), 5.)); return vec4(c, f); }\n#endif`;
   C.fog_fragment = '#ifdef USE_FOG\n { vec4 m = mist(vFogW); gl_FragColor.rgb = mix(gl_FragColor.rgb, m.rgb, m.a); }\n#endif';
 
-  const u = { uTracks: { value: null }, uTime: { value: 0 }, uWet: { value: 0.3 }, uSunC: { value: new THREE.Color() }, uMask: { value: 1 }, uMud: { value: 0 }, uWind: { value: 1 }, uRock: { value: new THREE.Vector3(1, 1, 1) }, uDirt: { value: new THREE.Vector3(1, 1, 1) }, uGreen: { value: new THREE.Vector3(1, 1, 1) }, uBand: { value: 0 }, uLush: { value: 1 }, uReach: { value: 1e5 } }, tex = {};
+  const u = { uTracks: { value: null }, uTime: { value: 0 }, uWet: { value: 0.3 }, uSunC: { value: new THREE.Color() }, uMask: { value: 1 }, uMud: { value: 0 }, uWind: { value: 1 }, uRock: { value: new THREE.Vector3(1, 1, 1) }, uDirt: { value: new THREE.Vector3(1, 1, 1) }, uGreen: { value: new THREE.Vector3(1, 1, 1) }, uBand: { value: 0 }, uLush: { value: 1 }, uReach: { value: 1e5 }, uHere: { value: 0 }, uFine: { value: 1 }, uNear: { value: new THREE.Vector4() }, uNearN: { value: new THREE.Vector2(1, 1) }, uSnow: { value: new THREE.Vector2(1e6, 1) }, uLand: { value: new THREE.Vector3(1, 1, 1) }, uBlend: { value: new THREE.Vector3(1, 1, 1) }, nNear: { value: null }, pNear: { value: null } }, tex = {};
   const maps = { rock: 'tex/rock.jpg', rockN: 'tex/rock-n.jpg', cliff: 'tex/cliff.jpg', cliffN: 'tex/cliff-n.jpg', gravel: 'tex/gravel.jpg', gravelN: 'tex/gravel-n.jpg', green: 'tex/green.jpg', greenN: 'tex/green-n.jpg', canopy: 'tex/canopy.jpg', canopyN: 'tex/canopy-n.jpg', leaves: 'tex/leaves.webp', puff: 'tex/puff.webp' };
   async function load(progress) {
     const list = Object.entries(maps), l = new THREE.TextureLoader(); let done = 0;
@@ -35,14 +35,14 @@ const Fx = (() => {
     const wipe = new THREE.Mesh(new THREE.PlaneGeometry(1, 2), new THREE.MeshBasicMaterial({ color: 0, depthTest: false, fog: false })), wipe2 = wipe.clone(); for (const m of [mesh, wipe, wipe2]) m.frustumCulled = false; scene.add(wipe, wipe2, mesh); mesh.renderOrder = 1;
     const X = s => ((s / SPAN) % 1 + 1) % 1 * 2 - 1;
     return {
-      reset() { if (!rt) { rt = new THREE.WebGLRenderTarget(2048, 256, { depthBuffer: false, generateMipmaps: false }); rt.texture.wrapS = THREE.RepeatWrapping; u.uTracks.value = rt.texture; } const old = R.getRenderTarget(), c = R.getClearColor(new THREE.Color()), a = R.getClearAlpha(); R.setRenderTarget(rt); R.setClearColor(0, 1); R.clear(); R.setRenderTarget(old); R.setClearColor(c, a); n = 0; },
+      reset() { if (!rt) { rt = new THREE.WebGLRenderTarget(4096, 512, { depthBuffer: false, generateMipmaps: false }); rt.texture.wrapS = THREE.RepeatWrapping; u.uTracks.value = rt.texture; } const old = R.getRenderTarget(), c = R.getClearColor(new THREE.Color()), a = R.getClearAlpha(); R.setRenderTarget(rt); R.setClearColor(0, 1); R.clear(); R.setRenderTarget(old); R.setClearColor(c, a); n = 0; },
       stamp(s0, u0, s1, u1, half, along) {
         const ds = s1 - s0, du = u1 - u0, l = Math.hypot(ds, du); if (!level || n > N - 2 || l < 0.01 || l > 14) return;
         const os = -du / l * half, ou = ds / l * half, x0 = X(s0), P = [[s0 + os, u0 + ou, -1, along], [s0 - os, u0 - ou, 1, along], [s1 + os, u1 + ou, -1, along + l], [s1 - os, u1 - ou, 1, along + l]];
-        for (const wrap of x0 > 0.96 ? [0, -2] : [0]) { [0, 1, 2, 2, 1, 3].forEach((k, i) => { const q = P[k]; pos[n * 18 + i * 3] = x0 + (q[0] - s0) / SPAN * 2 + wrap; pos[n * 18 + i * 3 + 1] = q[1] / SIDE; uv[n * 12 + i * 2] = q[2]; uv[n * 12 + i * 2 + 1] = q[3]; }); n++; }
+        for (const wrap of x0 > 0.96 ? [0, -2] : x0 < -0.96 ? [0, 2] : [0]) { [0, 1, 2, 2, 1, 3].forEach((k, i) => { const q = P[k]; pos[n * 18 + i * 3] = x0 + (q[0] - s0) / SPAN * 2 + wrap; pos[n * 18 + i * 3 + 1] = q[1] / SIDE; uv[n * 12 + i * 2] = q[2]; uv[n * 12 + i * 2 + 1] = q[3]; }); n++; }
       },
       flush(s) {
-        if (!rt) return; const x = X(s + 70 * M); for (const [m, o] of [[wipe, 0], [wipe2, x > 0 ? -2 : 2]]) { m.position.x = x + o; m.scale.x = 0.3; }
+        if (!rt) return; u.uHere.value = s / M; const x = X(s + 70 * M); for (const [m, o] of [[wipe, 0], [wipe2, x > 0 ? -2 : 2]]) { m.position.x = x + o; m.scale.x = 0.3; }
         geo.setDrawRange(0, n * 6); geo.attributes.position.needsUpdate = geo.attributes.uv.needsUpdate = true; mesh.visible = n > 0; const auto = R.autoClear; R.autoClear = false; R.setRenderTarget(rt); R.render(scene, cam); R.setRenderTarget(null); R.autoClear = auto; n = 0;
       },
     };
@@ -50,34 +50,80 @@ const Fx = (() => {
 
   // ---------------------------------------------------------------- materiais
   const FRAME = 'mat3 frameOf(vec3 N, vec3 p, vec2 q){ vec3 a = dFdx(p), b = dFdy(p); vec2 c = dFdx(q), d = dFdy(q); vec3 x = cross(b, N), y = cross(N, a); vec3 T = x * c.x + y * d.x, B = x * c.y + y * d.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); return mat3(T * k, B * k, N); }\n';
-  // Estrada, paredão e barranco. way = (s, arco, u) em metros; mat = pesos (terra, pedra, mato, molhado); dim = (sombra do canto, luz de lampião)
+  // Pedra projetada pelo mundo, nos dois planos que mais olham para ela: não estica nem acompanha a curva da malha.
+  // P em metros; c = cor, b = inclinação do relevo no mundo, h = altura
+  const STONE = `float luma(vec3 c){ return dot(c, vec3(.3, .6, .1)); }
+    void stone(vec3 p, vec3 dx, vec3 dy, vec3 n, float size, out vec3 c, out vec3 b, out float h){
+      p /= size; dx /= size; dy /= size; vec3 a = abs(n); bool mx = a.x <= a.y && a.x <= a.z, my = !mx && a.y <= a.z;
+      vec2 w = clamp((vec2(mx ? a.z : a.x, my ? a.z : a.y) - .5) / .5, .0, 1.); w = w * w * w + vec2(1e-4, 0.); w /= w.x + w.y; c = b = vec3(0.); h = 0.;
+      if (w.x > .02) { vec2 q = mx ? p.xy : p.zy, qx = mx ? dx.xy : dx.zy, qy = mx ? dy.xy : dy.zy; vec3 t = textureGrad(t_rockN, q, qx, qy).rgb; vec2 m = (t.xy * 2. - 1.) * w.x; c += textureGrad(t_rock, q, qx, qy).rgb * w.x; b += mx ? vec3(m, 0.) : vec3(0., m.y, m.x); h += t.b * w.x; }
+      if (w.y > .02) { vec2 q = my ? p.xy : p.xz, qx = my ? dx.xy : dx.xz, qy = my ? dy.xy : dy.xz; vec3 t = textureGrad(t_rockN, q, qx, qy).rgb; vec2 m = (t.xy * 2. - 1.) * w.y; c += textureGrad(t_rock, q, qx, qy).rgb * w.y; b += my ? vec3(m, 0.) : vec3(m.x, 0., m.y); h += t.b * w.y; }
+    }
+    // Três tamanhos juntos: o bloco, a massa da montanha, que quebra a repetição, e a lasca, só de perto
+    void cliff(vec3 p, vec3 dx, vec3 dy, vec3 n, float far, out vec3 c, out vec3 b, out float h){
+      vec3 c2, b2; float h2; stone(p + 31., dx, dy, n, 41., c2, b2, h2); c = c2; b = b2 * 1.3; h = h2; float f = 1. - smoothstep(180., 420., far);
+      if (f > 0.) { vec3 c1, b1; float h1; stone(p, dx, dy, n, 9., c1, b1, h1); c = mix(c, c1 * mix(1., luma(c2) / .19, .7), f); b = mix(b, b1 * 1.25 + b2 * .8, f); h = mix(h, h1 * .65 + h2 * .35, f); }
+      f = (1. - smoothstep(18., 45., far)) * uFine; if (f > 0.) { vec3 c3, b3; float h3; stone(p + 7., dx, dy, n, 2.3, c3, b3, h3); c *= mix(1., luma(c3) / .19, .55 * f); b += b3 * .6 * f; h += (h3 - .5) * .3 * f; }
+    }\n`;
+  // A cor da serra, pela foto de satélite e pelas camadas de chão. A beira da estrada usa a mesma conta, e por isso emenda.
+  // FAR: também lê o mapa largo; só a serra precisa
+  // skin: chão visto de cima no plano e de frente no íngreme, para a textura não esticar
+  const LAND = `vec3 skin(sampler2D t, vec3 p, vec3 dx, vec3 dy, vec3 n, float size){
+      p /= size; dx /= size; dy /= size; float k = smoothstep(.72, .5, abs(n.y)); vec3 c = vec3(0.); if (k < 1.) c = textureGrad(t, p.xz, dx.xz, dy.xz).rgb * (1. - k);
+      if (k > 0.) { bool x = abs(n.x) > abs(n.z); c += k * textureGrad(t, x ? p.zy : p.xy, x ? dx.zy : dx.xy, x ? dy.zy : dy.xy).rgb; } return c; }
+    void landAt(vec3 P, vec3 dx, vec3 dy, float far, out vec3 body, out vec3 N, out vec3 bend, out float rough, out float sun){
+      vec2 w = P.xz * ${M.toFixed(1)}, p = P.xz, a = ((w - uNear.xy) / uNear.z + .5) / uNearN; float vY = P.y * ${M.toFixed(1)}, near = 1. - smoothstep(160., 1400., far), k = 1.; vec3 fn = normalize(cross(dy, dx) + 1e-7); float blur = 3. * smoothstep(.25, .6, 1. - abs(fn.y)) * near; // foto vista de cima vira listra no íngreme
+      #ifdef FAR
+      vec2 b = ((w - uFar.xy) / uFar.z + .5) / uFarN, e = min(a, 1. - a) * uNearN; k = smoothstep(1., 9., min(e.x, e.y)); vec4 m = texture2D(nFar, b), ph = texture2D(pFar, b); if (k > 0.) { m = mix(m, texture2D(nNear, a), k); ph = mix(ph, texture2D(pNear, a, blur), k); }
+      #else
+      vec4 m = texture2D(nNear, a), ph = texture2D(pNear, a, blur);
+      #endif
+      N.xz = (m.xy * 255. - 128.) / 127.; N.y = sqrt(max(1. - dot(N.xz, N.xz), .01)); sun = ph.a;
+      vec4 n1 = texture2D(t_noise, p / 410.), n2 = texture2D(t_noise, p / 61.); float slope = 1. - N.y, grain = n2.r - .5;
+      // Pesos das camadas: pedra no íngreme, cascalho no pé e nas grotas, mato e copa onde a foto é verde, neve no alto
+      float here = 1. - smoothstep(150., 700., far), veg = clamp(m.b * 1.15 + grain * .35 + uLush * .55 * here * (1. - smoothstep(.1, .3, slope)), 0., 1.), flow = m.a; vec4 g; g.x = smoothstep(.2, .46, slope + grain * .22 + (n1.g - .5) * .12); g.z = veg * (1. - g.x * .7); g.y = max(1. - g.x - g.z, 0.) + flow * .35; float scree = smoothstep(.1, .2, slope) * (1. - smoothstep(.3, .42, slope)) * smoothstep(.5, .72, n1.b * .55 + n2.b * .45 + flow * .2) * (1. - uLush * .55), crag = smoothstep(.07, .2, slope) * smoothstep(.62, .76, n1.r * .5 + n2.g * .5) * (1. - uLush * .35); g.z *= 1. - .8 * max(scree, crag); g.y += scree * .9; g.x = max(g.x, crag * .85); g.w = 0.; float snow = smoothstep(uSnow.x, uSnow.x + uSnow.y, vY + grain * 260. * ${M.toFixed(1)} + N.z * 90. * ${M.toFixed(1)}) * (1. - smoothstep(.34, .62, slope + grain * .2)); g.xyz *= uBlend;
+      vec3 rc = vec3(.19), rb = vec3(0.); float rh = .5; if (g.x > .02) cliff(P, dx, dy, N, far, rc, rb, rh); float cn = skin(t_canopy, P, dx, dy, fn, 64.).r, big = texture2D(t_canopy, p.yx / 190. + .4).r; vec3 gc = mix(skin(t_gravel, P, dx, dy, fn, 21.), skin(t_gravel, P, dx, dy, fn, 5.), 1. - smoothstep(40., 160., far)), mc = mix(skin(t_green, P, dx, dy, fn, 17.), skin(t_green, P, dx, dy, fn, 5.), 1. - smoothstep(40., 160., far));
+      vec3 q = g.xyz * (vec3(rh, luma(gc) * 1.6, cn) + .3); float top = max(q.x, max(q.y, q.z)) - .22; q = max(q - top, 0.); q /= q.x + q.y + q.z;
+      vec3 land = ph.rgb * uLand, tone = (rc / .3) * q.x + (gc / .26) * q.y + mix(mc / .2, vec3(cn * 1.75), .8) * q.z, own = rc * uRock * q.x + gc * uDirt * q.y + mc * uGreen * (.5 + cn) * q.z;
+      body = land * mix(vec3(1.), tone, .35 + .5 * near); body = mix(body, own * 1.15, near * .55 * (1. - q.z * .5) + here * q.z * uLush * .45); body *= mix(1., big * 1.6, .45 * q.z) * (.78 + .44 * n1.r);
+      float river = smoothstep(.74, .84, flow) * (1. - smoothstep(.1, .2, slope)) * k; body = mix(body, vec3(.16, .2, .19) + .5 * smoothstep(.52, .7, n2.g), river); rough = mix(1., .25, river);
+      body = mix(body, vec3(.86, .9, .96) * (.85 + .2 * n2.g), snow); bend = rb * q.x * (1. - snow) * (.35 + .65 * near) + vec3(n2.r - .5, 0., n2.g - .5) * .5 * near; N = normalize(N + bend);
+    }\n`;
+  // Estrada, paredão e barranco. way = (s, arco, u) em metros; mat = pesos (terra, pedra, mato, molhado);
+  // dim = (sombra do canto, luz de lampião, s desde a largada, quanto já é serra)
   const strip = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.5 });
   strip.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = 'attribute vec3 way; attribute vec4 mat; attribute vec2 dim; varying vec3 vWay; varying vec4 vMat; varying vec2 vDim; varying float vAlt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWay = way; vMat = mat; vDim = dim; vAlt = position.y;');
-    s.fragmentShader = `varying vec3 vWay; varying vec4 vMat; varying vec2 vDim; varying float vAlt; uniform vec3 uRock, uDirt, uGreen; uniform float uBand, uLush; uniform sampler2D t_rock, t_rockN, t_gravel, t_gravelN, t_green, t_greenN, t_noise, uTracks; uniform float uWet, uTime; uniform vec3 uSunC;
-      float gWet, gPool; vec3 gN;\n` + FRAME + s.fragmentShader
+    s.vertexShader = 'attribute vec3 way; attribute vec4 mat, dim; uniform float uHere; varying vec3 vWay, vP, vWN; varying vec4 vMat, vDim;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n vWay = way; vMat = mat; vDim = vec4(dim.xy, dim.z - uHere, dim.w); vP = position / ${M.toFixed(1)}; vWN = normal;`);
+    s.fragmentShader = `varying vec3 vWay, vP, vWN; varying vec4 vMat, vDim; uniform vec3 uRock, uDirt, uGreen, uLand, uBlend; uniform vec4 uNear; uniform vec2 uNearN, uSnow; uniform float uBand, uLush, uFine; uniform sampler2D t_rock, t_rockN, t_gravel, t_gravelN, t_green, t_greenN, t_canopy, t_noise, uTracks, nNear, pNear; uniform float uWet, uTime; uniform vec3 uSunC;
+      float gWet, gPool, gLand, gRough, gSun; vec3 gN, gRockB, gLandN;\n` + FRAME + STONE + LAND + s.fragmentShader
       .replace('#include <color_fragment>', `
-        vec2 q = vWay.xy; float n1 = texture2D(t_noise, q / 50.).r, n2 = texture2D(t_noise, q / 12.5).g, n3 = texture2D(t_noise, q / 200.).r, far = length(vViewPosition) / ${M.toFixed(1)};
-        vec2 qa = uBand > .01 ? q / vec2(19., 15.) : q / 12.5, qb = uBand > .01 ? q / vec2(83., 61.) + .3 : q.yx / 50. + .3; vec3 rn = texture2D(t_rockN, qa).rgb, rn2 = texture2D(t_rockN, qb).rgb, gn = texture2D(t_gravelN, q / 3.125).rgb, mn = texture2D(t_greenN, q / 4.).rgb;
-        vec3 rc = texture2D(t_rock, qa).rgb * mix(vec3(1.), texture2D(t_rock, qb).rgb * 2.6, .55), gc = texture2D(t_gravel, q / 3.125).rgb, mc = texture2D(t_green, q / 4.).rgb;
+        vec2 q = vWay.xy; float n1 = texture2D(t_noise, q / 50.).r, n2 = texture2D(t_noise, q / 12.5).g, n3 = texture2D(t_noise, q / 200.).r, far = length(vViewPosition) / ${M.toFixed(1)}; vec3 dx = dFdx(vP), dy = dFdy(vP), wn = normalize(vWN);
+        vec3 gn = texture2D(t_gravelN, q / 4.).rgb, mn = texture2D(t_greenN, q / 5.).rgb, gc = texture2D(t_gravel, q / 4.).rgb, mc = texture2D(t_green, q / 5.).rgb;
+        vec3 rc = vec3(.19), rb = vec3(0.); float rh = .5; if (vMat.y > .01) cliff(vP, dx, dy, wn, far, rc, rb, rh);
         gc = mix(gc, gc * vec3(1.12, 1.03, .9), n1) * (.8 + .5 * n3); mc *= mix(vec3(.55, .6, .5), vec3(1.15, 1.05, .8), n2); mc = mix(mc, mc * vec3(1.35, 1.1, .6), smoothstep(.55, .75, n3) * .6);
-        gc *= uDirt; mc *= uGreen; rc *= uRock; float bed = texture2D(t_noise, vec2(q.x / 900. + .3, vAlt / 46.)).r * .65 + texture2D(t_noise, vec2(q.x / 500., vAlt / 13.)).g * .35; rc *= mix(vec3(1.), mix(vec3(.58, .56, .6), vec3(1.34, 1.24, 1.1), smoothstep(.3, .7, bed)), uBand);
-        vec3 w = vMat.xyz; w.z += (n1 - .5) * .55 * step(.02, w.y + w.z) * (1. - w.x); vec3 k = max(w, 0.) * (vec3(gn.b, rn.b * .8 + .2, mn.b) + .25); k.x += w.x * .2; float top = max(k.x, max(k.y, k.z)) - .16; k = max(k - top, 0.); k /= k.x + k.y + k.z;
-        // Trilhas fundas dos pneus que passam todo dia, com capim no meio
-        float au = vWay.z + (n3 - .5) * 2.2, rut = exp(-pow((abs(au) - 1.9) / .55, 2.)) * k.x, mid = smoothstep(.55, .1, abs(au)) * smoothstep(.42, .6, n1) * k.x * uLush; k.z += mid * .5; k.x -= mid * .5;
-        vec4 tk = abs(vWay.z) < 11.9 ? texture2D(uTracks, vec2(vWay.x / 160., vWay.z / 24. + .5)) * k.x : vec4(0.);
-        diffuseColor.rgb *= vDim.x * (gc * k.x + rc * k.y + mc * k.z); diffuseColor.rgb *= 1. - rut * .22;
-        float water = vMat.w + uWet * (1. - vDim.y * .6); gWet = clamp(water * (.55 + n2) + rut * water * .5 - k.z * .35, 0., 1.);
-        gPool = smoothstep(.56, .63, (1. - n1) * .62 + (1. - n2) * .26 + rut * .1 + vMat.w * .2 + uWet * .16 - gn.b * .1) * k.x * step(.05, water);
-        diffuseColor.rgb *= 1. - tk.r * .4; diffuseColor.rgb += tk.g * .03; diffuseColor.rgb *= mix(1., .48, gWet * (1. - k.z * .6)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055, .045, .034), gPool * .8);
-        vec3 t = (gn * 2. - 1.) * k.x * 1.1 + ((rn * 2. - 1.) * 1.3 + (rn2 * 2. - 1.)) * k.y + (mn * 2. - 1.) * 1.2 * k.z; float e = 1.2 / 160. / 12.; vec2 tv = vec2(vWay.x / 160., vWay.z / 24. + .5);
-        if (k.x > .1 && far < 70.) { float h0 = tk.r - tk.g * .5; vec2 a = texture2D(uTracks, tv + vec2(e, 0.)).rg, b = texture2D(uTracks, tv + vec2(0., e * 6.)).rg; t.xy += vec2(a.r - a.g * .5 - h0, b.r - b.g * .5 - h0) * 1.6 * k.x; }
-        t.xy = mix(t.xy, (texture2D(t_noise, q / 2. + uTime * .05).rg - .5) * .1, gPool); t.xy *= mix(1., .25, smoothstep(60., 420., far)); t.z = max(t.z, .35); gN = normalize(t);
+        vec2 hz = vec2((vP.x + vP.z) / 700., (vP.x - vP.z) / 420.); float bed = texture2D(t_noise, vec2(hz.x + .3, vP.y / 46.)).r * .65 + texture2D(t_noise, vec2(hz.y, vP.y / 13.)).g * .35; rc *= mix(vec3(1.), mix(vec3(.62, .6, .64), vec3(1.34, 1.24, 1.1), smoothstep(.3, .7, bed)), uBand);
+        gc *= uDirt; mc *= uGreen; rc *= uRock; rc = mix(rc, rc * .55 + gc * .6, clamp(vMat.x * 1.6, 0., 1.) * .55); // poeira da estrada no pé da pedra
+        vec3 w = vMat.xyz; w.z += (n1 - .5) * .55 * step(.02, w.y + w.z) * (1. - w.x); vec3 k = max(w, 0.) * (vec3(gn.b, rh * 1.1 + .1, mn.b) + .25); k.x += w.x * .2; float top = max(k.x, max(k.y, k.z)) - .16; k = max(k - top, 0.); k /= k.x + k.y + k.z;
+        // Capim no meio da pista
+        float au = vWay.z + (n3 - .5) * 2.2, mid = smoothstep(.7, .1, abs(au)) * smoothstep(.42, .6, n1) * k.x * uLush; k.z += mid * .32; k.x -= mid * .32;
+        // Marca de pneu: o desenho se repete a cada 160 m, então só vale perto do caminhão, onde já foi limpo
+        float fresh = smoothstep(-76., -56., vDim.z) * (1. - smoothstep(48., 56., vDim.z)) * k.x * step(abs(vWay.z), 11.9); vec2 tv = vec2(vWay.x / 160., vWay.z / 24. + .5); vec4 tk = texture2D(uTracks, tv) * fresh;
+        diffuseColor.rgb *= vDim.x * (gc * k.x + rc * k.y + mc * k.z);
+        float water = vMat.w + uWet * (1. - vDim.y * .6); gWet = clamp(water * (.55 + n2) - k.z * .35, 0., 1.);
+        gPool = smoothstep(.56, .63, (1. - n1) * .62 + (1. - n2) * .26 + vMat.w * .2 + uWet * .16 - gn.b * .1) * k.x * step(.05, water);
+        diffuseColor.rgb *= 1. - tk.r * .42; diffuseColor.rgb += tk.g * .03; diffuseColor.rgb *= mix(1., .48, gWet * (1. - k.z * .6)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055, .045, .034), gPool * .8);
+        vec3 t = (gn * 2. - 1.) * k.x * 1.1 + (mn * 2. - 1.) * 1.2 * k.z;
+        if (fresh > .1 && far < 70.) { float h0 = tk.r - tk.g * .5; vec2 a = texture2D(uTracks, tv + vec2(1. / 3000., 0.)).rg * fresh, b = texture2D(uTracks, tv + vec2(0., 1. / 380.)).rg * fresh; t.xy += vec2(a.r - a.g * .5 - h0, b.r - b.g * .5 - h0) * 1.6; }
+        t.xy = mix(t.xy, (texture2D(t_noise, q / 2. + uTime * .05).rg - .5) * .1, gPool); t.xy *= mix(1., .25, smoothstep(60., 420., far)); t.z = max(t.z, .35); gN = normalize(t); gRockB = rb * k.y * mix(1., .45, smoothstep(90., 500., far));
+        // A encosta vira a serra aos poucos, com uma borda quebrada pelo ruído
+        gLand = smoothstep(.12, .88, vDim.w + (n2 - .5) * .5 * step(.02, vDim.w) + (n1 - .5) * .3 * step(.02, vDim.w)); gRough = gSun = 1.; gLandN = wn;
+        if (gLand > .004) { vec3 body, bd; landAt(vP, dx, dy, far, body, gLandN, bd, gRough, gSun); gSun = mix(1., gSun, gLand); diffuseColor.rgb = mix(diffuseColor.rgb, body, gLand); gWet *= 1. - gLand; gPool *= 1. - gLand; } float leafy = k.z * (1. - gLand);
         #include <color_fragment>`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(.96, .42, gWet), .05, gPool);')
-      .replace('#include <normal_fragment_maps>', 'normal = normalize(frameOf(normal, -vViewPosition, q) * gN);')
-      .replace('#include <opaque_fragment>', 'outgoingLight += uSunC * diffuseColor.rgb * k.z * .07 + vDim.y * vDim.y * vec3(1.9, 1.15, .5) * diffuseColor.rgb;\n#include <opaque_fragment>');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(mix(.96, .42, gWet), .05, gPool), gRough, gLand);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(frameOf(normal, -vViewPosition, q) * gN + (viewMatrix * vec4(gRockB, 0.)).xyz); normal = normalize(mix(normal, (viewMatrix * vec4(gLandN, 0.)).xyz, gLand));')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse *= gSun; reflectedLight.directSpecular *= gSun;')
+      .replace('#include <opaque_fragment>', 'outgoingLight += uSunC * diffuseColor.rgb * leafy * .07 + vDim.y * vDim.y * vec3(1.9, 1.15, .5) * diffuseColor.rgb;\n#include <opaque_fragment>');
   };
   const rockAll = strip.clone(); rockAll.side = THREE.DoubleSide; rockAll.onBeforeCompile = strip.onBeforeCompile; // pedra solta: túneis, balcões e pilares
   const bulb = new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.2, 1.5) });
@@ -146,11 +192,11 @@ const Fx = (() => {
   const draw = (mat, target) => { quad.material = mat; R.setRenderTarget(target); R.render(quad, quadCam); };
   function targets() { for (const t of [main, b1, b2]) t?.dispose(); main = b1 = b2 = null; if (!level) return; const half = { type: THREE.HalfFloatType }; main = new THREE.WebGLRenderTarget(W, H, { ...half, samples: level === 2 ? 4 : 2 }); main.depthTexture = new THREE.DepthTexture(W, H, THREE.UnsignedIntType); b1 = new THREE.WebGLRenderTarget(Math.max(W >> 2, 1), Math.max(H >> 2, 1), { ...half, depthBuffer: false }); b2 = b1.clone(); }
   return {
-    get level() { return level; }, u, SUN, SPAN, strip, rockAll, bulb, leaves, leafShade, paint, solid, water, sky, skyMat, beam, grade, tex, tracks, environment, bind, headlights, load, cut: true,
+    get level() { return level; }, u, SUN, STONE, LAND, SPAN, strip, rockAll, bulb, leaves, leafShade, paint, solid, water, sky, skyMat, beam, grade, tex, tracks, environment, bind, headlights, load, cut: true,
     init(r) { R = r; R.toneMapping = THREE.ACESFilmicToneMapping; },
     ready() { sky.t_noise.value = water.uniforms.t_noise.value = tex.noise; tracks.reset(); },
     size(w, h) { w = Math.floor(w); h = Math.floor(h); if (w === W && h === H) return; W = w; H = h; targets(); },
-    setLevel(l) { level = l; targets(); this.cut = true; },
+    setLevel(l) { level = l; u.uFine.value = l ? 1 : 0; targets(); this.cut = true; },
     render(scene, cam, dt, now, calm, s) {
       u.uTime.value = calm ? 0 : now / 1000 % 1000; u.uMask.value = level ? 0 : 1; if (!level) { R.toneMappingExposure = grade.expo.value * 1.25; R.render(scene, cam); return; }
       tracks.flush(s); cam.updateMatrixWorld(); R.setRenderTarget(main); R.clear(); R.render(scene, cam); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); if (this.cut) { prevVP.copy(VP); this.cut = false; }
