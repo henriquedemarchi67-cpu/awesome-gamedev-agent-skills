@@ -1,5 +1,5 @@
-"""Prepara em web/tex o gelo e a neve feitos com IA no ForgeGUI: recorta, tira a emenda e calcula o relevo.
-Uso: pip install numpy pillow && python3 tools/build_forge.py <pasta com gelo.png e neve.png>"""
+"""Prepara em web/tex o gelo, a neve, a areia e a pedra feitos com IA no ForgeGUI: recorta, tira a emenda e calcula o relevo.
+Uso: pip install numpy pillow && python3 tools/build_forge.py <pasta com gelo.png, neve.png, areia.png e pedra.png>"""
 import os, sys, numpy as np
 from PIL import Image
 SRC, N = sys.argv[1], 1024; OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'tex')
@@ -17,5 +17,5 @@ def save(name, c, h, k, mean, q):
     c = c * (np.array(mean) / c.mean((0, 1))); n = np.stack([(np.roll(h, 1, 1) - np.roll(h, -1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k, np.ones((N, N))], -1); n /= np.linalg.norm(n, axis=2, keepdims=True)
     Image.fromarray((gam(c).clip(0, 1) * 255).astype('uint8')).save(f'{OUT}/{name}.jpg', quality=q); Image.fromarray((np.stack([n[..., 0] * .5 + .5, n[..., 1] * .5 + .5, h], -1).clip(0, 1) * 255).astype('uint8')).save(f'{OUT}/{name}-n.jpg', quality=q)
     print(name, [os.path.getsize(f'{OUT}/{name}{s}.jpg') // 1024 for s in ('', '-n')], 'KB')
-for name, out, flat, k, mean in (('gelo.png', 'ice', .55, 2.2, (.30, .47, .60)), ('neve.png', 'snow', 1.15, 5, (.72, .78, .86))):
+for name, out, flat, k, mean in (('gelo.png', 'ice', .55, 2.2, (.30, .47, .60)), ('neve.png', 'snow', 1.15, 5, (.72, .78, .86)), ('areia.png', 'dune', 1, 4, (.55, .27, .105)), ('pedra.png', 'strata', .8, 3.2, (.205, .185, .155))):
     c = tile(name); l = c @ LUM; c = c * (l.mean() / np.maximum(low(l, 6), .01))[..., None] ** flat; l = low(c @ LUM, 220); a, b = np.percentile(l, [2, 98]); save(out, c, ((l - a) / (b - a)).clip(0, 1), k, mean, 82)

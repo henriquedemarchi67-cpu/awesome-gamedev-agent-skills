@@ -53,6 +53,7 @@ const Physics = (() => {
     const top = stats.speed * (input.turbo ? 1.35 : 1) * (1 - drag * 0.45), power = stats.accel * (input.turbo ? 1.8 : 1) * (1 - drag * 0.3);
     const k = share * gravity / SAG, c = 1.25 * Math.sqrt(k * share);
     let grounded = 0, slick = 0;
+    b.loose = input.hand && !input.locked ? Math.min((b.loose || 0) + dt * 7, 1) : Math.max((b.loose || 0) - dt * (Math.abs(b.slide || 0) > 0.3 && input.throttle > 0.3 ? 0.8 : 1.9), 0); const loose = b.loose; // freio de mão: a traseira solta na hora e volta a agarrar aos poucos; acelerando de lado, a derrapagem dura mais
 
     HUBS.forEach((hub, i) => {
       const { length: free, x: hx, z: hz, hit } = probe(b, hub, venue, up, fwd, right), length = Math.max(free, 0), n = hit ? venue.normal(hx, hz) : UP;
@@ -72,7 +73,8 @@ const Physics = (() => {
       else if (input.throttle * along < -4) accel = input.throttle * 95;
       else accel = input.throttle * power * clamp((1 - Math.abs(along) / (input.throttle > 0 ? top : 45)) * 2.5, -0.5, 1);
       if (slip) accel *= 1 - 0.4 * slip;
-      const limit = share * gravity * stats.grip * (1 - slip * (i < 2 ? 0.66 : 0.75)); // no gelo a traseira solta antes
+      if (input.hand && !input.locked && i > 1) accel = clamp(-along / dt * 0.25, -34, 34);
+      const limit = share * gravity * stats.grip * (1 - slip * (i < 2 ? 0.66 : 0.75)) * (1 - (i > 1 ? 0.8 : 0.66) * loose); // no gelo a traseira solta antes
       const tire = head.multiplyScalar(accel * share).addScaledVector(side, clamp(-across * share * 0.22 / dt, -limit, limit));
       arm.addScaledVector(up, arm.dot(up) * -0.8);
       force.add(tire); torque.add(arm.cross(tire));
@@ -82,8 +84,8 @@ const Physics = (() => {
     if (grounded >= 2) {
       const lean = local(up.clone().cross(normals.normalize()));
       // No gelo o volante aponta o nariz e o caminhão vai de lado; passando do ponto, o nariz volta para onde ele anda
-      const k = clamp((slick / grounded - 0.45) / 0.4, 0, 1), go = Math.hypot(b.v.x, b.v.z), side = go > 12 ? Math.atan2(b.v.dot(right), Math.max(speed, 1)) : 0;
-      const yaw = k && !input.locked ? (-input.steer * 1.55 * clamp(speed / 40, -1, 1) - side * 1.5 - spin.y) * 4.5 : 0;
+      const k = Math.max(clamp((slick / grounded - 0.45) / 0.4, 0, 1), loose * 0.85), go = Math.hypot(b.v.x, b.v.z), side = go > 12 ? Math.atan2(b.v.dot(right), Math.max(speed, 1)) : 0;
+      const yaw = k && !input.locked ? (-input.steer * (1.55 + 0.5 * loose) * clamp(speed / 40, -1, 1) - side * (1.5 + 0.9 * loose) - spin.y) * (4.5 + 4 * loose) : 0;
       b.slide = k * side; assist.set(lean.x * 14 - spin.x * 2, -spin.y * 0.6 * (1 - k) + yaw * k, lean.z * 22 - spin.z * 3);
     } else {
       const lean = up.y > -0.2 ? local(up.clone().cross(UP)) : V();

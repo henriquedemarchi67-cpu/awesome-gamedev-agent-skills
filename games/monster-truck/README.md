@@ -34,8 +34,8 @@ física e os modos antigos; a adaptação vem depois que esta versão for aprova
 | Pista | Inspirada em | Clima e perigos próprios |
 |---|---|---|
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
-| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, saltos de crista, jipes |
-| Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, caminhões |
+| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, dunas gigantes, saltos de crista, jipes |
+| Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, um trem que cruza a pista e um Yeti |
 | Túnel das Janelas (9 km) | Guoliang, China | noite, farol, túneis com janelas para o abismo |
 | Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
 
@@ -46,8 +46,11 @@ Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a 
 os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Em Guoliang, o trecho real de túnel é curto,
 e o resto segue a estrada da região. Os dois lagos congelados são inventados, sobre a estrada real.
 
-Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo, sair da pista só freia, e a
-corrida volta o caminhão se ele for longe demais. No gelo, andar de lado soma pontos de drift e enche o turbo.
+Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo, e dá para andar fora da pista à
+vontade. Quem cobra o caminho, em todas as pistas, são os checkpoints (`Road.checks`): quem pula um precisa voltar nele,
+e queda só conta no penhasco ou no buraco, devolvendo o caminhão ao último checkpoint.
+
+Freio de mão: C ou E no teclado, B ou X no controle, a alavanca na tela. No gelo, andar de lado soma pontos de drift e enche o turbo.
 
 | Arquivo | O que tem |
 |---|---|
@@ -57,8 +60,9 @@ corrida volta o caminhão se ele for longe demais. No gelo, andar de lado soma p
 | `road.js` | monta uma pista em metros: distância, lado, altura, paredão, buracos, túneis |
 | `physics.js` | suspensão, pneus e batidas |
 | `terrain.js` | a serra: geometry clipmaps e texture splatting |
+| `wild.js` | o trem e o Yeti da pista da neve |
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
-| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), o gelo e a neve de imagens do ForgeGUI (`tools/build_forge.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
+| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), o gelo, a neve, a areia e a pedra em camadas de imagens do ForgeGUI (`tools/build_forge.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
 | `game.js` | direção, quedas, trânsito, câmera, sons e telas |
 
 Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 3>` (estrutura) e, com mais um número, o piloto

@@ -79,10 +79,10 @@ const makeRoad = (id, diff = 0) => {
     if (T.cover) { // estrada sob a pedra: cabe entre os buracos, sempre com a montanha do mesmo lado
       const C = T.cover; let sum = 0; for (let tries = 0; tries < 1500 && sum < C.part * LENGTH; tries++) { const len = lerp(C.len[0], C.len[1], hash(tries, 23)) * M * (tries < 700 ? 1 : 0.55), a = lerp(60 * M, LENGTH - 80 * M - len, hash(tries, 24)), b = a + len; if (covers.some(c => a < c.b + 45 * M && b > c.a - 45 * M) || gaps.some(g => a < g.b + 48 * M && b > g.a - 30 * M) || stages.some(t => t.i && a < t.from + 14 * M && b > t.from - 14 * M)) continue; const g = steady(a - 12 * M, b + 12 * M); if (!g || sharp(a, b) > 0.016) continue; covers.push({ a, b, side: g, kind: C.kind, roof: C.roof * M }); sum += len; } covers.sort((p, q) => p.a - q.a);
     }
-    const under = (s, r) => covers.some(c => s + r > c.a && s - r < c.b), many = n => Math.round(n * L.more);
+    const tallAt = s => [-9, 0, 9].every(d => Math.abs(side(s + d * M)) > 0.95 && climb(s + d * M, sd(s)) > 14 * M); const under = (s, r) => covers.some(c => s + r > c.a && s - r < c.b), many = n => Math.round(n * L.more);
     for (const t of stages) {
-      const pick = (list, count, r, make, seed, calm, open) => { for (let c = 0, tries = 0; c < count && tries < 300; tries++) { const s = lerp(t.from, t.to, 0.08 + 0.86 * hash(tries + t.i * 97, seed)); if (!free(s, r) || (calm && sharp(s - 20 * M, s + 20 * M) > calm * (1 + Math.floor(tries / 100) * 0.4)) || (open && under(s, open))) continue; busy.push([s - r, s + r]); list.push(make(s, c)); c++; } };
-      pick(falls, t.falls, 40 * M, s => ({ s }), 1, 0, 10 * M);
+      const pick = (list, count, r, make, seed, calm, open, rule) => { for (let c = 0, tries = 0; c < count && tries < 300; tries++) { const s = lerp(t.from, t.to, 0.08 + 0.86 * hash(tries + t.i * 97, seed)); if (!free(s, r) || (rule && !rule(s)) || (calm && sharp(s - 20 * M, s + 20 * M) > calm * (1 + Math.floor(tries / 100) * 0.4)) || (open && under(s, open))) continue; busy.push([s - r, s + r]); list.push(make(s, c)); c++; } };
+      pick(falls, t.falls, 40 * M, s => ({ s }), 1, 0, 10 * M, tallAt); // só onde há paredão alto
       pick(buses, t.buses, 60 * M, (s, c) => ({ s, parked: (c + t.i) % 2 === 0 }), 4, 0.0045); // nunca em curva fechada
       pick(slides, many(t.slides), 45 * M, (s, c) => ({ a: s - (12 + 5 * (c % 4)) * M, b: s + (12 + 5 * (c % 4)) * M, keep: 15.5 + 2 * hash(s) }), 2, 0.02, T.cover?.kind === 'tunnel' ? 30 * M : 0);
       const had = rocks.length, want = many(t.rocks); pick(rocks, want, 40 * M, s => ({ s }), 3, 0.006, 12 * M); pick(rocks, want - (rocks.length - had), 32 * M, s => ({ s }), 33, 0.006, 12 * M); // se faltou lugar, aceita pedras mais juntas
@@ -131,7 +131,7 @@ const makeRoad = (id, diff = 0) => {
   // Parede da montanha: topo e afastamento em cada altura
   const crest = (s, sg = sd(s)) => { const r = climb(s, sg); return clamp(r, 0, 34 * M) * (0.72 + 0.4 * wave(s / (23 * M), 11)) * wallness(s, sg) + (covered(s).c && cover.c.side === sg ? 9 * M * cover.k : 0); };
   const bulge = (s, h) => ((wave(s / (9 * M) + 0.35 * wave(h / (7 * M), 12), 13) - 0.5) * 3.2 + (wave(s / (3.4 * M), 14) - 0.5) * 1.1 + (wave(h / (4.5 * M) + s / (60 * M), 15) - 0.5) * 2) * M;
-  const talus = s => (0.45 + 1.15 * wave(s / (8 * M), 17)) * (covered(s).c ? 1 - 0.85 * cover.k : 1) * M; // altura do monte de terra e pedra que escorreu do paredão; só desenho, a batida é na beira da pista
+  const talus = s => (0.7 + 1.9 * wave(s / (8 * M), 17)) * (covered(s).c ? 1 - 0.85 * cover.k : 1) * M; // altura do monte de terra e pedra que escorreu do paredão; só desenho, a batida é na beira da pista
   const wallU = (s, h, sg = sd(s)) => Math.min(half(s, sg) + 0.5 + talus(s) * (1 - (1 - Math.min(h / talus(s), 1)) ** 1.6) + h * 0.15 + Math.max(0, bulge(s, h) * ease(h / (5 * M)) + 0.5 * M * ease(h / (2 * M))), extent(s, sg) - 1.5 * M);
   const swell = (s, sg, o) => ((wave(s / (19 * M) + o / (31 * M), 111 + sg) - 0.5) * 1.5 + (wave(o / (9 * M) - s / (40 * M), 113 + sg) - 0.5) * 0.7) * (1 - lakeAt(s)) * (T.swell || 0) * M; // ondas de neve e de areia fora da pista
   // Altura da encosta fora da estrada, o = distância depois da beira; serve à física e às plantas
@@ -161,8 +161,6 @@ const makeRoad = (id, diff = 0) => {
     const p = locate(x, z), s = p.s, u = p.u, g = u < 0 ? -1 : 1, h = profile(s, u), o = Math.abs(u) - extent(s, g); if (o <= 0) return h;
     return lerp(h, natural(x, z), ease(Math.min(o / (2 * M), 1)) * (1 - wallness(s, g)));
   };
-  // Nível Fácil: blocos na beira do abismo, menos junto dos buracos e das pontes
-  const rail = (s, sg) => !!L.rail && dropness(s, sg) > 0.3 && !gaps.some(g => s > g.a - 3 * M && s < g.b + 2 * M) && !bridges.some(g => s > g.a - 0.5 * M && s < g.b + 0.5 * M);
   const wallHit = { d: 99, x: 0, z: 0 };
   const physics = {
     solids: [],
@@ -176,7 +174,7 @@ const makeRoad = (id, diff = 0) => {
     // Paredão dos dois lados, onde houver, e a beirada de lá do buraco, para quem pula curto
     wall(x, z, y) {
       const p = locate(x, z), s = p.s, u = p.u, tx = mix(TXs, s), tz = mix(TZs, s), g0 = u < 0 ? -1 : 1; wallHit.d = 99;
-      for (const sg of [g0, -g0]) { const d = half(s, sg) - u * sg; if (d < wallHit.d && d > -1.6 * M && rail(s, sg) && (y === undefined || y < level(s) + 2.6 * M)) { wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; continue; } if (d > wallHit.d || d < -2 * M || wallness(s, sg) < 0.1 || (wallness(s, sg) < 0.5 && crest(s, sg) < 1.5 * M)) continue; if (y !== undefined && y > level(s) + Math.max(crest(s, sg), 2 * M)) continue; wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; } // barranco baixo não é parede: o caminhão sobe
+      for (const sg of [g0, -g0]) { const d = half(s, sg) - u * sg; if (d > wallHit.d || d < -2 * M || wallness(s, sg) < 0.1 || (wallness(s, sg) < 0.5 && crest(s, sg) < 1.5 * M)) continue; if (y !== undefined && y > level(s) + Math.max(crest(s, sg), 2 * M)) continue; wallHit.d = d; wallHit.x = tz * sg; wallHit.z = -tx * sg; } // barranco baixo não é parede: o caminhão sobe
       if (y !== undefined) for (const g of gaps) if (s > g.a + g.w * 0.5 && s < g.b + 6 * M && y < level(g.b) - u * tilt(g.b) - 2.6) { const d = g.b - s; if (d < wallHit.d) { wallHit.d = d; wallHit.x = -tx; wallHit.z = -tz; } }
       return wallHit;
     },
@@ -185,7 +183,15 @@ const makeRoad = (id, diff = 0) => {
     drag: OPEN ? (x, z) => { const p = locate(x, z); return 0.7 * ease((Math.abs(p.u) - half(p.s, p.u < 0 ? -1 : 1)) / (4 * M)) * (1 - lakeAt(p.s)); } : null,
     roof: covers.length ? (x, z) => { const p = locate(x, z); return roofAt(p.s, p.u); } : null,
   };
-  return { id, diff, track: T, hard: L, M, DS, N, LENGTH, W, VERGE, FLANK, BASE, stages, gaps, slides, falls, buses, rocks, bridges, humps, covers, pillars, covered, roofAt, sway, gapAt, bridgeAt, left, right, half, side, sd, extent, climb, plain, ice, lakeAt, lakes, patches, open: OPEN, rail, wallness, dropness, crest, bulge, talus, wallU, flank, level, tilt, bend, profile, locate, point, heading, pose, natural, physics, wave, hash, ease, X, Z, TXs, TZs, near, far, cell, west, north, fcell, fwest, altitude: y => y / M + BASE };
+  // Checkpoints: um em cada largada e outros pelo caminho, sempre onde dá para recomeçar: antes da corrida de um buraco ou logo depois dele,
+  // longe de pedra e desabamento. Nas pistas abertas ficam no meio das curvas, e assim cortar caminho deixa um para trás.
+  const clear = s => gaps.every(g => s < g.a - 85 * M || s > g.b + 11 * M) && slides.every(d => s < d.a - 16 * M || s > d.b + 9 * M) && rocks.every(r => s < r.s - 60 * M || s > r.s + 20 * M) && humps.every(o => Math.abs(s - o.s) > 24 * M) && bridges.every(b => s < b.a - 12 * M || s > b.b + 6 * M) && covers.every(c => Math.abs(s - c.a) > 12 * M && Math.abs(s - c.b) > 12 * M) && buses.every(o => Math.abs(s - o.s) > 16 * M) && (!rail || Math.abs(s - rail) > 75 * M);
+  // Trem: cruza num ponto reto e plano, com chão parecido dos dois lados
+  let rail = 0; if (T.train !== undefined) { const t = stages[T.train]; let best = 1e9; for (let s = t.from + 260 * M; s < t.to - 180 * M; s += 10 * M) { if (lakeAt(s) > 0 || patches.some(o => Math.abs(o.s - s) < 45 * M) || humps.some(o => Math.abs(o.s - s) < 60 * M)) continue; let k = sharp(s - 60 * M, s + 60 * M) * 9000; const p = new THREE.Vector3(); let a = level(s); for (const g of [-1, 1]) { a = level(s); for (let u = 20 * M; u <= 300 * M; u += 20 * M) { point(s, g * u, p); const h = natural(p.x, p.z), j = closest(p.x, p.z); k += Math.abs(h - a) * 0.5 + (Math.abs(j * DS - s) > 60 * M && Math.hypot(X[j] - p.x, Z[j] - p.z) < 30 * M ? 60 : 0); a = h; } } if (k < best) { best = k; rail = s; } } }
+  const checks = stages.map(t => ({ s: t.i ? t.from - 30 * M : 14 * M, start: t.i }));
+  for (let i = 0; i < stages.length; i++) { const end = i + 1 < stages.length ? checks[i + 1].s : LENGTH - 60 * M; let s = checks[i].s; for (;;) { const a = s + (OPEN ? 150 : 130) * M, b = s + (OPEN ? 290 : 240) * M; let at = 0, k = -1; for (let q = a; q < Math.min(b + 260 * M, end - 60 * M); q += 4 * M) { if (q > b && at) break; if (!clear(q)) continue; const v = OPEN ? Math.abs(bend(q)) + 1e-6 : 1 - (q - a) / LENGTH; if (v > k) { k = v; at = q; } } if (!at) break; checks.push({ s: at }); s = at; } }
+  for (const g of gaps) { const s = g.b + 14 * M; if (clear(s) && checks.every(c => Math.abs(c.s - s) > 55 * M)) checks.push({ s }); } checks.sort((a, b) => a.s - b.s);
+  return { checks, rail, id, diff, track: T, hard: L, M, DS, N, LENGTH, W, VERGE, FLANK, BASE, stages, gaps, slides, falls, buses, rocks, bridges, humps, covers, pillars, covered, roofAt, sway, gapAt, bridgeAt, left, right, half, side, sd, extent, climb, plain, ice, lakeAt, lakes, patches, open: OPEN, wallness, dropness, crest, bulge, talus, wallU, flank, level, tilt, bend, profile, locate, point, heading, pose, natural, physics, wave, hash, ease, X, Z, TXs, TZs, near, far, cell, west, north, fcell, fwest, altitude: y => y / M + BASE };
 };
 // Só o traçado, em metros, para desenhar o mapa de uma pista que ainda não foi montada
 const routeOf = id => { const s = atob(TrackData[id].route), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); const q = new Uint16Array(a.buffer), o = []; for (let i = 0; i < q.length; i += 3) o.push([(q[i] - 32768) / 4, (q[i + 1] - 32768) / 4, q[i + 2] / 10]); return o; };

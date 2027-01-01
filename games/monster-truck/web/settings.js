@@ -4,8 +4,8 @@ const Settings = {
   gravity: 90,
   halfWidth: 10.4,   // metade da largura da estrada, do meio até a beira; o caminhão tem 13,2 de largura
   truck: { speed: 112, accel: 66, grip: 1.6 },
-  levels: [ // rail: blocos na beira do abismo, que seguram o caminhão; width: largura da pista; free: folga mínima ao lado do entulho, em metros; gap: buracos; more: perigos; time: medalha
-    { id: 'facil', name: 'Fácil', rail: true, free: 1.5, width: 1.26, gap: 0.68, more: 0.45, time: 1.3, about: 'Pista larga, buracos curtos e blocos de pedra que seguram o caminhão na beira' },
+  levels: [ // width: largura da pista; free: folga mínima ao lado do entulho, em metros; gap: buracos; more: perigos; time: medalha
+    { id: 'facil', name: 'Fácil', free: 1.5, width: 1.36, gap: 0.68, more: 0.45, time: 1.3, about: 'Pista larga, buracos curtos e poucos perigos' },
     { id: 'normal', name: 'Normal', free: 0.9, width: 1, gap: 1, more: 1, time: 1, about: 'A estrada de verdade, com buracos' },
     { id: 'dificil', name: 'Difícil', free: 0.75, width: 0.92, gap: 1.14, more: 1.4, time: 0.95, about: 'Mais estreita, com mais perigos' },
     { id: 'extremo', name: 'Extremo', free: 0.6, width: 0.84, gap: 1.27, more: 1.9, time: 0.9, about: 'Quase da largura do caminhão' },
@@ -37,12 +37,12 @@ const Settings = {
       ],
     },
     neve: {
-      name: 'Lago Congelado', place: 'Alpes do Japão', about: 'Gelo para fazer drift, neve fofa e vento', traffic: 'truck', bay: 30, width: 1.4, goal: 'Você atravessou o gelo',
+      name: 'Lago Congelado', place: 'Alpes do Japão', about: 'Gelo para fazer drift, um trem no caminho e um Yeti de mau humor', traffic: 'truck', train: 1, bay: 30, width: 1.4, goal: 'Você atravessou o gelo',
       open: true, slip: 0.3, swell: 0.7, lakeWide: 5, // slip: quanto a neve escorrega (1 = gelo); lakeWide: metros a mais de cada lado no gelo
       stages: [ // ice: manchas de gelo na neve
         { name: 'Lago', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, gold: 82 },
-        { name: 'Neve fofa', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 3, ice: 3, gold: 80 },
-        { name: 'Gelo quebrado', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 2, ice: 11, gold: 82 },
+        { name: 'Neve fofa', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 3, ice: 3, gold: 80 },
+        { name: 'Gelo quebrado', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 2, ice: 11, gold: 82 },
         { name: 'Último lago', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, ice: 4, gold: 84 },
       ],
     },

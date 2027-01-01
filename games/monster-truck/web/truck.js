@@ -94,12 +94,20 @@ const Truck = (() => {
     // Chassi tubular aparente, molas, tirantes e escapamentos
     for (const s of [-1, 1]) {
       k.bar([s * 1.6, -0.25, -7], [s * 1.6, -0.25, 7], 0.24, 'frame'); k.bar([s * 1.6, -0.25, -3.6], [s * 1.35, -1.35, -1.6], 0.16, 'frame'); k.bar([s * 1.35, -1.35, -1.6], [s * 1.35, -1.35, 1.6], 0.18, 'frame'); k.bar([s * 1.35, -1.35, 1.6], [s * 1.6, -0.25, 3.6], 0.16, 'frame');
-      for (const z of [-1, 1]) { k.bar([s * 1.75, 1.3, z * 4.5], [s * 2.3, -2.2, z * 4.9], 0.16, 'chrome'); for (let i = 0; i < 9; i++) k.add(new THREE.TorusGeometry(0.34, 0.075, 6, 14), 'spring', [s * (1.82 + i * 0.045), 0.95 - i * 0.29, z * (4.53 + i * 0.035)], [Math.PI / 2, 0, 0]); k.bar([s * 1.35, -1.3, z * 1], [s * 2.2, -2.35, z * 4.9], 0.14, 'steel'); k.bar([s * 1.75, 1.3, z * 5.9], [s * 2.35, -2.2, z * 5.5], 0.13, 'black'); }
       k.bar([s * 2.75, -0.1, 2.9], [s * 2.75, 0.1, 7.9], 0.2, 'chrome'); k.add(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 14, 1, true), 'chrome', [s * 2.75, 0.11, 8.1], [Math.PI / 2, 0, 0]);
     }
     for (const z of [-6.6, -3.2, 3.2, 6.6]) k.bar([-1.6, -0.25, z], [1.6, -0.25, z], 0.18, 'frame'); k.box(2, 1.2, 3.4, 'steel', [0, -0.7, -0.3]); k.box(2.6, 0.9, 2.4, 'matte', [0, 0.1, -4.9]);
     return k.done();
   }
+  // Amortecedor de um metro de comprimento, ao longo de Y: esticado entre o chassi e o eixo, a mola abre e fecha de verdade
+  function shock() {
+    const k = new Kit(), pts = [], n = 7; for (let i = 0; i <= n * 12; i++) { const a = i / 12 * Math.PI * 2; pts.push(V(Math.cos(a) * 0.46, 0.1 + 0.72 * i / (n * 12), Math.sin(a) * 0.46)); }
+    k.add(new THREE.CylinderGeometry(0.3, 0.3, 0.56, 12), 'chrome', [0, 0.7, 0]); k.add(new THREE.CylinderGeometry(0.17, 0.17, 0.6, 10), 'steel', [0, 0.3, 0]); for (const y of [0.08, 0.84]) k.add(new THREE.CylinderGeometry(0.56, 0.56, 0.035, 16), 'black', [0, y, 0]);
+    k.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n * 12, 0.1, 5), 'spring'); return k.done();
+  }
+  const link = () => { const k = new Kit(); k.add(new THREE.CylinderGeometry(0.17, 0.17, 1, 10), 'steel', [0, 0.5, 0]); return k.done(); }; // tirante do chassi ao eixo
+  // Poste de checkpoint, com placa; a cor vem de quem desenha: amarelo para o próximo, verde para o que já passou
+  function flag() { const k = new Kit(); k.bar([0, -4, 0], [0, 15, 0], 0.34, 'white', 10); k.add(new THREE.BoxGeometry(2, 6.4, 0.4), 'white', [0, 11.4, 0]); for (const y of [8, 14.8]) k.add(new THREE.BoxGeometry(2.2, 0.5, 0.52), 'black', [0, y, 0]); return k.done(); }
   function axle() { const k = new Kit(); k.bar([-4.2, 0, 0], [4.2, 0, 0], 0.3, 'frame', 14); k.add(new THREE.SphereGeometry(0.8, 18, 12), 'frame', [0, 0, 0], [0, 0, 0], [1.15, 1, 1]); k.bar([-3.6, 0.1, 0.55], [3.6, 0.1, 0.55], 0.12, 'spring', 8); k.add(new THREE.CylinderGeometry(0.62, 0.62, 0.3, 16), 'steel', [0, 0, 0.9], [Math.PI / 2, 0, 0]); return k.done(); }
 
   // O ônibus da foto: branco e verde, frente reta, bagageiro no teto
@@ -164,5 +172,5 @@ const Truck = (() => {
     k.bar([-half * 0.7, -11, -len / 2], [half * 0.7, -11, -len / 2], 0.4, 'wood', 7); return k.done();
   }
 
-  return { Kit, F, V, wheel, body, axle, bus, ride, RIDES, bridge, sign, post, pole, gate };
+  return { Kit, F, V, wheel, body, axle, shock, link, flag, bus, ride, RIDES, bridge, sign, post, pole, gate };
 })();
