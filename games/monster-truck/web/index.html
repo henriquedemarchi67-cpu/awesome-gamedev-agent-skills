@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Monster truck maluco</title>
-<meta name="claude:search" content="A playable 3D monster truck game in Portuguese with five extreme off-road tracks built from open map, elevation and satellite data: a Bolivian jungle cliff road, giant desert dunes with crest jumps, a frozen lake and snowfield where the truck drifts, a train crosses the road and a Yeti gives chase, a Chinese cliff tunnel at night and stacked Turkish hairpins in fog. Pick track, length and difficulty, jump gaps, drift on ice with the hand brake, pass checkpoints, dodge traffic and falling rocks. Works with touch, keyboard or gamepad, full screen. Also: driving game, off-road game, test version of a Roblox game.">
+<meta name="claude:search" content="A playable 3D monster truck game in Portuguese with four extreme off-road tracks built from open map, elevation and satellite data: a Bolivian jungle cliff road, giant desert dunes with crest jumps, a frozen lake and snowfield where the truck drifts, a train crosses the road and a Yeti gives chase, and stacked Turkish hairpins in fog. Pick track, length and difficulty, jump gaps, drift on ice with the hand brake, pass checkpoints, dodge traffic and falling rocks. Works with touch, keyboard or gamepad, full screen. Also: driving game, off-road game, test version of a Roblox game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -29,11 +29,11 @@ button:active{filter:brightness(.85)}button:focus-visible,input:focus-visible,se
 #top{position:absolute;right:calc(var(--r) + 14px);top:calc(var(--t) + 12px);display:flex;gap:8px}#top button{padding:0;width:50px;height:50px;display:grid;place-items:center;border-radius:50%}#top svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #dash{position:absolute;right:calc(var(--r) + 22px);bottom:calc(var(--b) + 18px);width:148px;height:148px}.touch #dash{right:auto;left:calc(var(--l) + 196px);width:120px;height:120px}
 #dash svg{width:100%;height:100%;display:block;filter:drop-shadow(0 3px 8px #0009)}#needle{transform-origin:70px 70px;transition:transform .09s linear}#dash text{font:700 9.5px Overpass,Arial,sans-serif;fill:#eef1ea;text-anchor:middle}#dash #kmh{font-size:25px;font-weight:900}#fuel{transition:stroke-dashoffset .1s linear}
-#warn{position:absolute;left:50%;top:calc(var(--t) + 12px);transform:translateX(-50%);display:flex;gap:14px;align-items:center;text-align:left}
-#warn svg{width:64px;height:64px;flex:none}#warn strong{display:block;font-weight:900;font-size:26px;line-height:1}#warn span{font-size:16px}
-#warn.ok strong{color:#b9f08b}#warn.low strong{color:var(--sign)}
-#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-weight:900;font-size:clamp(60px,20cqmin,130px);line-height:1;text-shadow:0 3px 24px #000a;pointer-events:none}
-#note{position:absolute;left:50%;top:calc(var(--t) + 92px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;font-size:21px;pointer-events:none;text-shadow:0 1px 8px #000c}
+#warn{position:absolute;left:50%;top:calc(var(--t) + 12px);transform:translateX(-50%);display:flex;gap:9px;align-items:center;text-align:left}
+#warn svg{width:40px;height:40px;flex:none}#warn strong{display:block;font-weight:900;font-size:18px;line-height:1.1}#warn span{font-size:13px}
+@keyframes hit{0%,55%{color:#4be873}100%{color:inherit}}#alt.hit{animation:hit 1.6s}#warn.ok strong{color:#b9f08b}#warn.low strong{color:var(--sign)}
+#big{position:absolute;left:0;right:0;top:30%;text-align:center;font-weight:900;font-size:clamp(44px,13cqmin,84px);line-height:1;text-shadow:0 3px 24px #000a;pointer-events:none}
+#note{position:absolute;left:50%;top:calc(var(--t) + 62px);transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;font-size:15px;pointer-events:none;text-shadow:0 1px 8px #000c}
 #fade{position:absolute;inset:0;background:#0b130f;opacity:0;transition:opacity .28s;pointer-events:none}#fade.on{opacity:1}
 #touch{display:none}.touch #touch{display:block}
 #wheel{position:absolute;left:calc(var(--l) + 20px);bottom:calc(var(--b) + 16px);width:168px;height:168px;pointer-events:auto;touch-action:none}#wheel svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 9px #000a)}
@@ -53,8 +53,8 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}i
 #load{display:grid;place-items:center;text-align:center;z-index:8}#load p{font-size:22px;margin:0 0 14px}.bar{width:min(320px,70cqw);height:10px;border-radius:5px;background:#0007;overflow:hidden}.bar i{display:block;height:100%;background:var(--sign);transform-origin:left;transform:scaleX(0);transition:transform .3s}
 .credit{font-weight:600;font-size:13px;line-height:1.4;color:#b9c7ba;margin:14px 0 0}
 #result{display:grid;place-items:center;text-align:center;background:#0e1d16c9}#result p{font-size:20px;margin:10px 0 20px}#stars{font-size:54px;line-height:1;color:var(--sign);letter-spacing:8px}#result .row{justify-content:center}
-@container (max-width:620px){#map{grid-template-columns:1fr;grid-template-rows:46% 1fr;gap:0}#side{padding:14px 18px calc(var(--b) + 14px)}#warn{top:calc(var(--t) + 118px)}#note{top:calc(var(--t) + 196px)}.touch #dash{right:auto;left:calc(var(--l) + 30px);bottom:calc(var(--b) + 190px);width:124px;height:124px}#wheel{width:min(160px,42cqw);height:min(160px,42cqw)}#pedals{grid-template-columns:82px 74px;gap:10px}}
-@container (max-height:460px){#clock{font-size:28px}#title p{margin-top:8px;font-size:16px}#note{font-size:18px}.sheet h2{font-size:28px}#gas{height:118px}#brake{height:84px}#hand{height:76px}#turbo{height:70px}#wheel{width:150px;height:150px}.touch #dash{left:calc(var(--l) + 178px);width:100px;height:100px}}
+@container (max-width:620px){#map{grid-template-columns:1fr;grid-template-rows:46% 1fr;gap:0}#side{padding:14px 18px calc(var(--b) + 14px)}#warn{top:calc(var(--t) + 118px)}#note{top:calc(var(--t) + 168px)}.touch #dash{right:auto;left:calc(var(--l) + 30px);bottom:calc(var(--b) + 190px);width:124px;height:124px}#wheel{width:min(160px,42cqw);height:min(160px,42cqw)}#pedals{grid-template-columns:82px 74px;gap:10px}}
+@container (max-height:460px){#clock{font-size:28px}#title p{margin-top:8px;font-size:16px}#note{font-size:14px}.sheet h2{font-size:28px}#gas{height:118px}#brake{height:84px}#hand{height:76px}#turbo{height:70px}#wheel{width:150px;height:150px}.touch #dash{left:calc(var(--l) + 178px);width:100px;height:100px}}
 </style></head><body>
 <div id="app">
 <canvas id="view" aria-label="A corrida em 3D"></canvas>

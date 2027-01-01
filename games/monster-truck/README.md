@@ -34,7 +34,7 @@ física e os modos antigos; a adaptação vem depois que esta versão for aprova
 | Pista | Inspirada em | Clima e perigos próprios |
 |---|---|---|
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
-| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, um campo de dunas gigantes de 24 a 57 m com a crista cruzando a pista na diagonal |
+| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, só areia, sem árvores, e um campo de dunas gigantes de 46 a 97 m com a crista cruzando a pista na diagonal |
 | Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, um trem que cruza a pista e um Yeti |
 | Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
 
@@ -47,7 +47,7 @@ No deserto, as dunas são inventadas, e a estrada real teve as viradas suavizada
 
 Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo. Em todas as pistas, quem sai da
 estrada tem cinco segundos para voltar (`AWAY` em `game.js`); passou disso, conta uma queda e recomeça onde saiu. Quem cai
-no penhasco ou no buraco volta ao último checkpoint (`Road.checks`), marcado por duas linhas de luz verde. Na areia, as
+no penhasco ou no buraco volta ao último checkpoint (`Road.checks`), marcado por dois postes e duas linhas de luz, amarelos antes de passar e verdes depois. Na areia, as
 dunas gigantes saem da classe `Dunes` em `tools/build_tracks.py` (`ridges`: altura menor, maior e campeã, rampa da subida e da descida):
 um campo só, com o mesmo vento no mapa todo. A pista guarda de cada crista a altura e o ângulo, e `road.js` refaz a mesma conta.
 
@@ -56,7 +56,7 @@ embaixo do caminhão, céu de fim de tarde, sol baixo (`sunUp` em `looks.js`), r
 espalhada na neve e na areia (`scat`), partículas, facho dos faróis, desfoque de movimento e cor de cinema. No Leve ficam
 de fora o reflexo, o desfoque, o ar quente do deserto e o acabamento de cor.
 
-Freio de mão: C ou E no teclado, B ou X no controle, a alavanca na tela. No gelo, andar de lado soma pontos de drift e enche o turbo.
+Freio de mão: C ou E no teclado, B ou X no controle, a alavanca na tela. O drift só existe enquanto o freio de mão está apertado: a traseira solta, o volante para dentro abre o ângulo e o contra-esterço segura. Virar para um lado e jogar para o outro faz o peso balançar e a traseira solta mais rápido (`b.sway` e `b.flick` em `physics.js`). Soltou, o pneu agarra. Andar de lado soma pontos e enche o turbo.
 
 | Arquivo | O que tem |
 |---|---|
@@ -96,3 +96,7 @@ rojo build default.project.json -o MonsterTruck.rbxl
 ```
 
 O mapa é gerado: mudanças feitas nele pelo Studio somem ao rodar `build_assets` e `rojo build` de novo.
+
+**Rios:** `rivers()` em `tools/build_tracks.py` segue a água morro abaixo pelo relevo, junta os afluentes, escava o leito e grava `maps/<pista>-r.png` (distância até o meio do rio, largura e queda). O shader desenha a margem, a correnteza e a espuma. Areia e neve não têm rio.
+
+**Sujeira:** `grime` em `looks.js` é a cor do chão de cada pista. A lataria suja de baixo para cima e o pneu suja por inteiro; em cima do gelo limpo, não suja.

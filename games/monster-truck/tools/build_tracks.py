@@ -33,7 +33,7 @@ TRACKS = {
     # campeã de cada série, a rampa da subida e a da descida. calm: quanto sobra das viradas da estrada real, que segue o vento. weave: curvas largas em S somadas à estrada real, largura e comprimento em metros.
     'neve': dict(route=[('c6d7d73b-e1b0-48fc-9dfb-6bf8a4544c39', 1)], box=(137.40, 36.55, 137.56, 36.60), cut=(0, 10400), cell=8.0, margin=2000, radius=34, grade=(-.07, .05), side=0, open=.34, shift=(0, -430), tint=(3, 3.1, 3.3),
                  lake=[(.0, .27), (.84, 1.0)], forest=True, rough=(1.2, 3), drops=.25, talus=44, strata=0, seed=17, sat=[('53/S/QA', '20210214')]),
-    'dunas': dict(route=[('96c412dd-cc89-4ec7-b748-95e5d7fd404c', 1), ('11da49be-8ad2-41ae-a4d4-6d3e18036f9e', 1)], box=(53.73, 22.93, 53.83, 23.00), cut=(600, 10600), cell=8.0, margin=2000, radius=240, grade=(-.03, .03), side=0, open=1.3, weave=(46, 940), calm=.2, ridges=(24, 40, 54, .34, .5),
+    'dunas': dict(route=[('96c412dd-cc89-4ec7-b748-95e5d7fd404c', 1), ('11da49be-8ad2-41ae-a4d4-6d3e18036f9e', 1)], box=(53.73, 22.93, 53.83, 23.00), cut=(600, 10600), cell=8.0, margin=2000, radius=240, grade=(-.03, .03), side=0, open=1.3, weave=(46, 940), calm=.2, ridges=(46, 72, 96, .4, .56),
                   ripple=1.3, rough=(0, 0), drops=0, talus=33, strata=0, seed=23, sat=[('39/Q/YF', '20221117'), ('39/Q/ZF', '20231122')]),
     'curvas': dict(route=[('1615488a-cd6c-4526-bba2-72ee8d67a222', 1), ('a2a750e9-efee-41c5-a960-cde5b174c3fe', 1), ('9e2b5e73-e9d8-459e-b0a6-5b22d560be6c', 1)], box=(40.15, 40.48, 40.32, 40.63), cut=(2600, 14600), cell=8.0, margin=2000, radius=12, grade=(-.105, .0), side=0,
                    drop=(15, .85), wall=(9, .7), fade=(130, 340), rough=(3, 15), drops=1.2, talus=47, strata=0, seed=13,
@@ -196,6 +196,54 @@ def flow(h, order):
 
 
 @nb.njit(cache=True)
+def downhill(h, order):
+    """Para cada ponto, o vizinho mais íngreme abaixo; e quantos pontos desaguam nele. Assim o rio é uma linha só."""
+    H, L = h.shape; to = np.full(H * L, -1, np.int64); A = np.ones(H * L, np.float64)
+    for k in order:
+        i, j = k // L, k % L
+        if i < 1 or j < 1 or i > H - 2 or j > L - 2: continue
+        best = 0.
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                if di or dj:
+                    e = (h[i, j] - h[i + di, j + dj]) / math.sqrt(di * di + dj * dj)
+                    if e > best: best = e; to[k] = (i + di) * L + j + dj
+        if to[k] >= 0: A[to[k]] += A[k]
+    return to, A
+
+
+def rivers(F, c, west, north, D, start, say):
+    """Traça os rios da nascente à saída do mapa, alisa, dá largura pela água que recebem e cava o leito no relevo.
+    Devolve o relevo e um mapa: distância com sinal até o meio do rio (+ à direita de quem desce), meia largura e queda."""
+    ny, nx = F.shape; G = fill(gaussian_filter(F, .8), None, 1e-3); to, A = downhill(G, np.argsort(-G, axis=None)); A = A * c * c / 1e6; big = A >= start; up = np.zeros(ny * nx, bool); up[to[big & (to >= 0)]] = True; heads = np.nonzero(big & ~up)[0]
+    chains = []
+    for k in heads:
+        q = [k]
+        while to[q[-1]] >= 0: q.append(to[q[-1]])
+        chains.append(q)
+    chains.sort(key=len, reverse=True); seen = np.zeros(ny * nx, bool); P = []
+    for q in chains:
+        n = next((i for i, k in enumerate(q) if seen[k]), None); own = q if n is None else q[:n + 1]; seen[own] = True
+        if len(own) * c < 260: continue
+        q = own if n is None else q[:n + 3]; q = np.array(q); x = west + (q % nx) * c; y = north - (q // nx) * c; z = F.ravel()[q]; a = np.maximum.accumulate(A[q])
+        pad = lambda v, r: gaussian_filter1d(np.r_[2 * v[0] - v[r:0:-1], v, 2 * v[-1] - v[-2:-r - 2:-1]], r / 3)[r:-r] if len(v) > r + 2 else v                                          # alisa sem soltar as pontas
+        r = 15; x, y = pad(x, r), pad(y, r); l = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; t = np.arange(0, l[-1], 2.); x, y = np.interp(t, l, x), np.interp(t, l, y)
+        if P:                                                                                                                                                                               # o afluente acaba onde encosta no rio maior, em vez de correr trançado com ele
+            M = np.concatenate(P); d, i = cKDTree(M[:, :2]).query(np.c_[x, y]); hit = np.nonzero(d < M[i, 3] + 16)[0]
+            if len(hit):
+                n = hit[0]; j = i[n]; e = min(j + 14, len(M) - 1); e = e if np.hypot(*(M[e, :2] - M[j, :2])) < 60 else j; m = max(int(np.hypot(M[e, 0] - x[n], M[e, 1] - y[n]) / 2), 2); v = np.linspace(0, 1, m); x = np.r_[x[:n], x[n] + (M[e, 0] - x[n]) * v]; y = np.r_[y[:n], y[n] + (M[e, 1] - y[n]) * v]; t = np.arange(len(x)) * 2.
+                if len(x) < 110: continue
+        z = map_coordinates(F, [(north - y) / c, (x - west) / c], order=1, mode='nearest'); z = np.minimum.accumulate(z); z = gaussian_filter1d(z, 12, mode='nearest'); z = np.minimum.accumulate(z) - .8
+        w = np.clip(3.2 * np.interp(t, l, pad(np.log10(a), r)) + 3.4, 2, 13) * np.clip(.35 + t / 260, 0, 1); w *= 1 + .16 * np.sin(t / 37 + len(P)) + .1 * np.sin(t / 17.3)
+        fx, fy = np.gradient(x), np.gradient(y); f = np.hypot(fx, fy); g = np.clip(-np.gradient(z) / 2, 0, 1); P.append(np.stack([x, y, z, w, fx / f, fy / f, gaussian_filter1d(g, 8, mode='nearest')], 1))
+    P = np.concatenate(P); GX, GY = np.meshgrid(west + np.arange(nx) * c, north - np.arange(ny) * c); d, i = cKDTree(P[:, :2]).query(np.c_[GX.ravel(), GY.ravel()], workers=2, distance_upper_bound=90); ok = i < len(P); q = P[np.minimum(i, len(P) - 1)]
+    d = np.where(ok, d, 90).reshape(ny, nx); X, Y, z, w, fx, fy, g = (v.reshape(ny, nx) for v in q.T); side = np.sign((GX - X) * fy - (GY - Y) * fx); side[side == 0] = 1; far = ease((D - 26) / 30)                                         # perto da estrada passa por baixo dela
+    bed = z + np.maximum(d - w - .7 * c, 0) * .05; k = (1 - ease((d - w - .7 * c) / (4.2 * c))) * far * ok.reshape(ny, nx); F = F + (bed - F) * k; sd = np.clip(side * d * 2 + 128, 1, 255); half = np.where(ok.reshape(ny, nx), w * far, 0)
+    say('rios', len(chains), 'trechos', 'pontos', len(P), 'meia largura %.1f a %.1f m' % (P[:, 3].min(), P[:, 3].max()))
+    return F, np.stack([sd, half * 16, np.clip(g, 0, 1) * 255], -1).round().astype('u1'), np.maximum(half - d, -60)
+
+
+@nb.njit(cache=True)
 def fill(h, order, eps):
     """Tapa os buracos sem saída para a água achar o caminho (Priority-Flood simples, por varredura)."""
     H, L = h.shape; w = np.full((H, L), 1e9); w[0] = h[0]; w[-1] = h[-1]; w[:, 0] = h[:, 0]; w[:, -1] = h[:, -1]
@@ -282,9 +330,9 @@ class Dunes:
             for _ in range(12): d += (at - self.phase(X[i] + ax * d + ay * u, Y[i] + ay * d - ax * u, np.abs(u))) * .9
             c, k, _ = np.polyfit(u, d, 2); r += [round(float(np.clip(k, -.6, .6)), 3), round(float(np.clip(c, -.012, .012)), 5)]
         far = np.random.default_rng(T['seed'] + 9); before, after = [], []; s = -30.                                                                                                       # dunas fora da pista, para trás e para a frente
-        while s > -30000: h = far.uniform(24, 56); l, l2 = h / far.uniform(.26, .34), h / .52; before.append([s - l2, h, l, l2]); s -= l + l2 + far.uniform(4, 40)
+        while s > -30000: h = far.uniform(42, 88); l, l2 = h / far.uniform(.3, .38), h / .56; before.append([s - l2, h, l, l2]); s -= l + l2 + far.uniform(4, 40)
         s = self.s[-1] + 30
-        while s < self.s[-1] + 30000: h = far.uniform(24, 56); l, l2 = h / far.uniform(.26, .34), h / .52; after.append([s + l, h, l, l2]); s += l + l2 + far.uniform(4, 40)
+        while s < self.s[-1] + 30000: h = far.uniform(42, 88); l, l2 = h / far.uniform(.3, .38), h / .56; after.append([s + l, h, l, l2]); s += l + l2 + far.uniform(4, 40)
         self.all = np.array(before[::-1] + [r[:4] for r in self.rows] + after); self.cut = (self.all[:-1, 0] + self.all[:-1, 3] + self.all[1:, 0] - self.all[1:, 2]) / 2
 
     def n(self, k, x, y, size): return map_coordinates(self.tab[k], [(y / size) % 128, (x / size) % 128], order=3, mode='grid-wrap')
@@ -303,7 +351,7 @@ class Dunes:
 
     def height(self, x, y):
         D = self.tree.query(np.c_[np.ravel(x), np.ravel(y)], workers=2)[0].reshape(np.shape(x)); p = self.phase(x, y, D); s = np.interp(p, self.p, self.s); s = s + np.minimum(p - self.p[0], 0) + np.maximum(p - self.p[-1], 0); r = self.all[np.searchsorted(self.cut, s)]
-        k = ease((D - 28) / 170); tall = 1 + k * (.1 + .3 * np.clip(self.n(2, x, y, 260), -1.6, 1.6) + .22 * np.clip(self.n(3, x, y, 800), -1.5, 1.5)); return duna(s - r[..., 0], r[..., 1], r[..., 2], r[..., 3]) * np.clip(tall, .25, 1.8)
+        k = ease((D - 28) / 170); tall = 1 + k * (-.1 + .2 * np.clip(self.n(2, x, y, 260), -1.6, 1.6) + .16 * np.clip(self.n(3, x, y, 800), -1.5, 1.5)); return duna(s - r[..., 0], r[..., 1], r[..., 2], r[..., 3]) * np.clip(tall, .35, 1.08)
 
 
 def duna(x, h, l, l2):
@@ -405,6 +453,9 @@ def build(tid):
     F = h * c; F = np.where(D < 15, start, F); wide = tiles(LON(-far) - .05, LAT(-far) - .05, LON(far) + .05, LAT(far) + .05, 11); far_at = (lambda lo, la: wide(lo, la) + sand.height((lo - lon0) * mx, (la - lat0) * my)) if rows else wide; k = ease((edge - 20) / 260); F = far_at(LON(GX), LAT(GY)) * (1 - k) + F * k
     say('mudou em média %.1f m, no máximo %.0f m' % (np.abs(F - start).mean(), np.abs(F - start).max()))
     G = gaussian_filter(F, .8); G = fill(G, None, 1e-3); A = flow(G, np.argsort(-G, axis=None)) * c * c; water = np.clip((np.log10(A) - 3.6) / 3.2, 0, 1); water = ice if T.get('open') else water; dep = np.clip(gaussian_filter(back * c, 1.2) / 6 * .5 + .5, 0, 1); say('fluxo de água, bacia máxima %.1f km²' % (A.max() / 1e6))
+
+    if not T.get('open'):                                                                                                                                                                  # rios de verdade, com leito próprio
+        F, river, wet = rivers(F, c, west, north, D, T.get('spring', .55), say); Image.fromarray(river).save(f'{OUT}/{tid}-r.png', optimize=True)
 
     # Fotos
     bn = (LON(west), LAT(-north), LON(-west), LAT(north)); W1, H1 = round((nx - 1) * c / 9), round((ny - 1) * c / 9); rgb, nd, el, az = photo(tid, bn, W1, H1, 'perto', True); k = 1536 / max(W1, H1); big = (round(W1 * k), round(H1 * k))

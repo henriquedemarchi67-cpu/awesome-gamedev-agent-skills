@@ -51,6 +51,10 @@ const makeTerrain = img => {
   const inst = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), box = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); inst.setUsage(THREE.DynamicDrawUsage); box.setUsage(THREE.DynamicDrawUsage); tile.setAttribute('tile', inst); tile.setAttribute('hole', box);
   const u = { uEye: { value: new THREE.Vector3() }, uNear: { value: new THREE.Vector4(west, north, cell, 0) }, uNearN: { value: new THREE.Vector2(near.nx, near.ny) }, uFar: { value: new THREE.Vector4(fwest, fwest, fcell, 0) }, uFarN: { value: new THREE.Vector2(far.nx, far.ny) }, uH0: { value: H0 }, uSnow: { value: new THREE.Vector2(((L.snow || 9000) - BASE) * M, 420 * M) }, uLand: { value: new THREE.Vector3(...(L.land || [0.86, 0.84, 0.9])) }, uBlend: { value: new THREE.Vector3(...(L.splat || [1, 1, 1])) } }; for (const k in maps) u[k] = { value: maps[k] };
   for (const k of ['uNear', 'uNearN', 'uSnow', 'uLand', 'uBlend', 'nNear', 'pNear']) Fx.u[k].value = u[k].value; // a beira da estrada pinta com os mesmos mapas
+  { // Rios: distância com sinal até o meio, distância pura, meia largura e queda
+    const r = img.river, d = new Uint8Array(r ? r.w * r.h * 4 : 4); if (r) for (let i = 0; i < r.w * r.h; i++) { d[i * 4] = r.o[i * 3]; d[i * 4 + 1] = Math.abs(r.o[i * 3] - 128); d[i * 4 + 2] = r.o[i * 3 + 1]; d[i * 4 + 3] = r.o[i * 3 + 2]; }
+    Fx.u.tRiver.value = maps.river = lin(new THREE.DataTexture(d, r ? r.w : 1, r ? r.h : 1), { generateMipmaps: false, minFilter: THREE.LinearFilter });
+  }
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 0.55 });
   const HEIGHT = `uniform highp sampler2D hNear, hFar; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN;
     float tap(highp sampler2D t, vec2 g, int m){ vec2 q = g / float(1 << m), i = floor(q), f = q - i; ivec2 a = ivec2(i), e = textureSize(t, m) - 1; ivec2 o = clamp(a, ivec2(0), e), p = clamp(a + 1, ivec2(0), e); return mix(mix(texelFetch(t, o, m).r, texelFetch(t, ivec2(p.x, o.y), m).r, f.x), mix(texelFetch(t, ivec2(o.x, p.y), m).r, texelFetch(t, p, m).r, f.x), f.y); }
@@ -63,7 +67,7 @@ const makeTerrain = img => {
       .replace('#include <begin_vertex>', `vec2 base = tile.xy + position.xz * tile.z; float halfw = 64. * tile.z; vec2 dd = abs(base - uEye.xz) / halfw; float morph = clamp((max(dd.x, dd.y) - .72) / .2, 0., 1.);
         vec2 odd = fract((base - 0.01 * tile.z * 0.) / (tile.z * 2.) + .001); odd = step(.25, odd) * step(odd, vec2(.75)); base -= odd * tile.z * morph;
         vec3 transformed = vec3(base.x, ground(base, tile.z * exp2(morph)), base.y); vXZ = base; vHole = hole; vY = transformed.y;`);
-    s.fragmentShader = `#define FAR\nvarying vec2 vXZ; varying vec4 vHole; varying float vY; uniform sampler2D nNear, nFar, pNear, pFar, t_rock, t_rockN, t_gravel, t_green, t_canopy, t_noise; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN, uSnow; uniform vec3 uSunC, uLand, uBlend, uRock, uDirt, uGreen, uRiver; uniform float uWet, uFine, uLush, uTime, uGrit, uWorn, uIce, uSand; float gSun, gRough; vec3 gN;\n` + Fx.SCAT + Fx.STONE + Fx.LAND + s.fragmentShader
+    s.fragmentShader = `#define FAR\nvarying vec2 vXZ; varying vec4 vHole; varying float vY; uniform sampler2D tRiver, nNear, nFar, pNear, pFar, t_rock, t_rockN, t_gravel, t_green, t_canopy, t_noise; uniform vec4 uNear, uFar; uniform vec2 uNearN, uFarN, uSnow; uniform vec3 uSunC, uLand, uBlend, uRock, uDirt, uGreen, uRiver; uniform float uWet, uFine, uLush, uTime, uGrit, uWorn, uIce, uSand; float gSun, gRough; vec3 gN;\n` + Fx.SCAT + Fx.STONE + Fx.LAND + s.fragmentShader
       .replace('#include <clipping_planes_fragment>', 'vec2 rim = fwidth(vXZ) * 1.5; if (vXZ.x > vHole.x + rim.x && vXZ.x < vHole.z - rim.x && vXZ.y > vHole.y + rim.y && vXZ.y < vHole.w - rim.y) discard; // passa um pixel da emenda, senão sobra fresta')
       .replace('#include <color_fragment>', `vec3 P = vec3(vXZ.x, vY, vXZ.y) / ${M.toFixed(1)}, body, bd; landAt(P, dFdx(P), dFdy(P), length(vViewPosition) / ${M.toFixed(1)}, body, gN, bd, gRough, gSun); diffuseColor.rgb = body;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -89,16 +93,16 @@ const makeTerrain = img => {
     }
     tile.instanceCount = count = n; inst.needsUpdate = box.needsUpdate = true;
   }
-  return { mesh, update, get tiles() { return count; }, maps, mat, free() { Fx.u.nNear.value = Fx.u.pNear.value = null; tile.dispose(); mat.dispose(); for (const k in maps) maps[k].dispose(); } };
+  return { mesh, update, get tiles() { return count; }, maps, mat, free() { Fx.u.nNear.value = Fx.u.pNear.value = Fx.u.tRiver.value = null; tile.dispose(); mat.dispose(); for (const k in maps) maps[k].dispose(); } };
 };
 
 // Baixa os mapas de uma pista; cada uma só vem quando é escolhida
 const loadMaps = async (id, progress = () => {}) => {
-  let n = 0; const step = v => { progress(++n / 6); return v; };
+  let n = 0; const step = v => { progress(++n / 7); return v; };
   if (!globalThis.TrackData?.[id]) await new Promise((ok, no) => { const e = document.createElement('script'); e.src = `maps/${id}.js`; e.onload = ok; e.onerror = () => no(new Error('mapa ' + id)); document.head.append(e); }); step();
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
-  const open = async f => { const i = new Image(); i.src = `maps/${id}${f}`; await i.decode(); return i; }, list = (await Promise.all(['-h.png', '-f.png', '-m.png', '.jpg', '-f.jpg'].map(f => open(f).then(step))));
+  const open = async f => { const i = new Image(); i.src = `maps/${id}${f}`; await i.decode(); return i; }, list = (await Promise.all(['-h.png', '-f.png', '-m.png', '.jpg', '-f.jpg', '-r.png'].map(f => f === '-r.png' && Settings.tracks[id].open ? step(null) : open(f).then(step))));
   const read = i => { c.width = i.naturalWidth; c.height = i.naturalHeight; x.drawImage(i, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data, o = new Uint8Array(c.width * c.height * 3); for (let a = 0, b = 0; a < d.length; a += 4) { o[b++] = d[a]; o[b++] = d[a + 1]; o[b++] = d[a + 2]; } return { w: c.width, h: c.height, o }; };
-  const T = TrackData[id], [h, f, mask, photo, wide] = list.map(read); for (const [k, p] of [['near', h], ['far', f]]) { const a = T[k].data = new Uint16Array(p.w * p.h); for (let i = 0; i < a.length; i++) a[i] = p.o[i * 3] * 256 + p.o[i * 3 + 1]; }
-  const dist = new Uint8Array(h.w * h.h); for (let i = 0; i < dist.length; i++) dist[i] = h.o[i * 3 + 2]; c.width = c.height = 1; return { dist, mask, photo, wide, image: list[3] };
+  const T = TrackData[id], [h, f, mask, photo, wide, river] = list.map(i => i && read(i)); for (const [k, p] of [['near', h], ['far', f]]) { const a = T[k].data = new Uint16Array(p.w * p.h); for (let i = 0; i < a.length; i++) a[i] = p.o[i * 3] * 256 + p.o[i * 3 + 1]; }
+  const dist = new Uint8Array(h.w * h.h); for (let i = 0; i < dist.length; i++) dist[i] = h.o[i * 3 + 2]; c.width = c.height = 1; return { dist, mask, photo, wide, river, image: list[3] };
 };

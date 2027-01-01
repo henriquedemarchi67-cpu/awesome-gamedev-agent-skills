@@ -2,7 +2,7 @@
 // misturados do começo ao fim: céu, névoa, densidade, sol, luz do céu, nuvens, chuva, molhado, farol, cor quente e fria.
 {
   const T = Settings.tracks;
-  T.morte.look = { sunUp: 0.5, scat: [0.9, 0.62, 0.36, 0.12], rock: 'strata', soil: 'mud', dirt: [1.35, 1.2, 1.1], mud: 0.85, river: [0.2, 0.16, 0.1], ground: '#26331f', land: [0.82, 0.84, 0.84], green: [1, 1, 1], flora: {}, moods: [
+  T.morte.look = { grime: [0.05, 0.022, 0.009], dust: '#7d5f45', splash: '#4a3222', chip: '#4d3a2b', sunUp: 0.5, scat: [0.9, 0.62, 0.36, 0.12], rock: 'strata', soil: 'mud', dirt: [1.35, 1.2, 1.1], mud: 0.85, river: [0.05, 0.12, 0.11], ground: '#26331f', land: [0.82, 0.84, 0.84], green: [1, 1, 1], flora: {}, moods: [
     { top: '#9fb0b8', low: '#dfe5e4', fog: '#cfd8d8', dens: 0.0007, sun: '#fff1dc', pow: 1.7, hemi: 1.5, cover: 1.2, rain: 1, wet: 0.5, lamp: 0.5, warm: [1.02, 1, 0.97], cool: [0.93, 1, 1.05], expo: 1.02 },
     { top: '#7f9db2', low: '#dbe3e1', fog: '#c3d0d2', dens: 0.00026, sun: '#fff0d6', pow: 3.3, hemi: 1.35, cover: 0.85, rain: 0.25, wet: 0.38, lamp: 0.25, warm: [1.03, 1, 0.96], cool: [0.93, 1, 1.05], expo: 1.02 },
     { top: '#2f6fb5', low: '#b9d3e2', fog: '#9dbdd0', dens: 0.000085, sun: '#fff0d2', pow: 5, hemi: 1.15, cover: 0.5, rain: 0, wet: 0.14, lamp: 0, warm: [1.04, 1, 0.95], cool: [0.92, 0.99, 1.07], expo: 1 },
@@ -12,13 +12,13 @@
   ] };
   T.dunas.look = { // sol a pino que vira pôr do sol, com areia voando
     sunUp: 0.44, scat: [1.1, 0.5, 0.2, 0.5], glint: 0, heat: 1, rock: 'dune', soil: 'dune', dirt: [1.04, 0.95, 0.84], cover: 'dune', sand: 1, open: 1, lush: 0, grit: 0.75, worn: 0.16, ground: '#a9804f', land: [1, 1, 1], splat: [0.12, 1, 1], mist: 0, stones: 0, poles: ['sand', 22], blow: ['#e6bd84', 1], dust: '#dcb27a', chip: '#c99c62', grime: [0.52, 0.34, 0.17],
-    flora: { field: [[], 0], verge: [[], 0], edge: [[], 0], foot: [[], 0], vine: [[], 0], wall: [[], 0], top: [[], 0], drop: [[], 0], deep: [[], 0], wood: [[], 0], oasis: [['palm', 'palm', 'palm', 'bush', 'grass', 'dry'], 150] },
+    flora: { field: [[], 0], verge: [[], 0], edge: [[], 0], foot: [[], 0], vine: [[], 0], wall: [[], 0], top: [[], 0], drop: [[], 0], deep: [[], 0], wood: [[], 0] },
     moods: [
       { top: '#2b78c8', low: '#e9dcc0', fog: '#e3cda6', dens: 0.00006, sun: '#fff2da', pow: 4.4, hemi: 0.72, cover: 0.12, rain: 0, wet: 0, lamp: 0, mist: 0.1, warm: [1.06, 1, 0.92], cool: [0.95, 0.98, 1.06], expo: 0.86 },
       { top: '#3b7fc0', low: '#ecd5a8', fog: '#e4c48f', dens: 0.00014, sun: '#ffe9c0', pow: 4.4, hemi: 0.66, cover: 0.2, rain: 0, wet: 0, lamp: 0, mist: 0.2, warm: [1.08, 1, 0.9], cool: [0.95, 0.98, 1.06], expo: 0.88 },
       { top: '#4a6fa6', low: '#f4bd7c', fog: '#e6a468', dens: 0.0001, sun: '#ffc27c', pow: 4.6, hemi: 0.58, cover: 0.35, rain: 0, wet: 0, lamp: 0.45, mist: 0.2, warm: [1.12, 1, 0.84], cool: [0.9, 0.96, 1.12], expo: 0.94 } ] };
   T.neve.look = { // manhã clara, nevasca leve e fim de tarde rosado
-    sunUp: 0.4, scat: [0.42, 0.66, 1, 0.6], glint: 0.3, rock: 'snowwall', stone: [0.74, 0.7, 0.68], soil: 'ice', dirt: [0.9, 0.86, 0.84], cover: 'snow', green: [0.84, 0.86, 0.88], ice: 1, lush: 0, ground: '#9fb0c4', land: [1, 1, 1], splat: [1, 1, 1], mist: 0, stones: 0, poles: ['snow', 16], blow: ['#f4f8ff', 1], dust: '#eef3fa', chip: '#dfe8f2', splash: '#f2f6fc', grime: [0.8, 0.86, 0.95],
+    sunUp: 0.4, scat: [0.42, 0.66, 1, 0.6], glint: 0.3, rock: 'snowwall', stone: [0.74, 0.7, 0.68], soil: 'ice', dirt: [0.9, 0.86, 0.84], cover: 'snow', green: [0.84, 0.86, 0.88], ice: 1, lush: 0, ground: '#9fb0c4', land: [1, 1, 1], splat: [1, 1, 1], mist: 0, stones: 0, poles: ['snow', 16], blow: ['#f4f8ff', 1], dust: '#eef3fa', chip: '#dfe8f2', splash: '#f2f6fc', grime: [0.5, 0.55, 0.62],
     flora: { field: [['snowfir', 'snowpine', 'snowfir', 'bare'], 15], verge: [[], 0], edge: [[], 0], foot: [[], 0], vine: [[], 0], wall: [[], 0], top: [[], 0], drop: [[], 0], deep: [[], 0], wood: [['snowfir', 'snowpine', 'snowfir', 'snowpine', 'bare'], 190] },
     moods: [
       { top: '#3f84c9', low: '#dbe8f2', fog: '#cfdfec', dens: 0.00006, sun: '#fff3e0', pow: 3.4, hemi: 0.95, cover: 0.3, rain: 0.25, wet: 0, lamp: 0, mist: 0.2, warm: [1.04, 1, 0.95], cool: [0.94, 0.99, 1.06], expo: 0.84 },
@@ -26,7 +26,7 @@
       { top: '#6f95bb', low: '#e7e2e4', fog: '#d2d8e2', dens: 0.0002, sun: '#ffe6cc', pow: 2.9, hemi: 1, cover: 0.6, rain: 0.6, wet: 0, lamp: 0.2, mist: 0.3, warm: [1.06, 1, 0.94], cool: [0.93, 0.99, 1.06], expo: 0.94 },
       { top: '#4b6ea6', low: '#f6c9b4', fog: '#dcbfc4', dens: 0.0001, sun: '#ffbf94', pow: 3.3, hemi: 0.9, cover: 0.45, rain: 0.25, wet: 0, lamp: 0.3, mist: 0.2, warm: [1.1, 1, 0.9], cool: [0.88, 0.96, 1.14], expo: 0.84 } ] };
   T.curvas.look = { // outono na neblina
-    sunUp: 0.44, scat: [0.95, 0.66, 0.36, 0.14], rock: 'cliff', stone: [0.82, 0.84, 0.84], soil: 'soil', dirt: [1.15, 1.1, 1.05], mud: 0.8, river: [0.14, 0.19, 0.17], green: [1.15, 1, 0.68], band: 0.3, lush: 0.75, ground: '#4a4c3c', land: [0.86, 0.84, 0.82], splat: [1, 1, 1], snow: 2450,
+    grime: [0.15, 0.1, 0.06], sunUp: 0.44, scat: [0.95, 0.66, 0.36, 0.14], rock: 'cliff', stone: [0.82, 0.84, 0.84], soil: 'soil', dirt: [1.15, 1.1, 1.05], mud: 0.8, river: [0.045, 0.12, 0.13], green: [1.15, 1, 0.68], band: 0.3, lush: 0.75, ground: '#4a4c3c', land: [0.86, 0.84, 0.82], splat: [1, 1, 1], snow: 2450,
     flora: { field: [['flower', 'grass', 'dry', 'flower', 'grass', 'fall'], 220], verge: [['dry', 'grass', 'flower'], 170], edge: [['fall', 'dry', 'flower'], 26], foot: [['dry', 'grass', 'flower'], 90], vine: [['vine'], 0], wall: [['fall', 'bush', 'dry', 'dry'], 70], top: [['fir', 'pine', 'fall', 'fir'], 56], drop: [['fall', 'bush', 'dry'], 70], deep: [['fir', 'pine', 'fall'], 100], wood: [['fir', 'pine', 'fir', 'fall'], 140] },
     moods: [
       { top: '#8fb0c6', low: '#e9e4d6', fog: '#d3d8d6', dens: 0.0002, sun: '#fff0d2', pow: 3.8, hemi: 1.25, cover: 0.7, rain: 0, wet: 0.18, lamp: 0.1, warm: [1.05, 1, 0.94], cool: [0.92, 0.99, 1.07], expo: 1 },
