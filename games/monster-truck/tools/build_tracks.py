@@ -29,10 +29,11 @@ TRACKS = {
                   sat=[('19/L/FC', '20220821 20230816 20230806 20220617 20220612 20220831 20220627 20240611 20220826')]),
     # Campo aberto (open): sem paredão nem precipício. lake: trechos em que a estrada vira um lago congelado inventado, com
     # curvas largas de drift (frações do caminho). forest: mata em manchas. ripple: dunas pequenas em cima das grandes.
-    # giant: dunas gigantes inventadas, com a altura média em metros e a distância entre cristas.
+    # giant: dunas gigantes inventadas, com a altura média em metros e a distância entre cristas. over: quanto delas a estrada sobe.
+    # weave: curvas em S somadas à estrada real, largura e comprimento em metros.
     'neve': dict(route=[('c6d7d73b-e1b0-48fc-9dfb-6bf8a4544c39', 1)], box=(137.40, 36.55, 137.56, 36.60), cut=(0, 10400), cell=8.0, margin=2000, radius=34, grade=(-.07, .05), side=0, open=.34, shift=(0, -430), tint=(3, 3.1, 3.3),
                  lake=[(.0, .27), (.84, 1.0)], forest=True, rough=(1.2, 3), drops=.25, talus=44, strata=0, seed=17, sat=[('53/S/QA', '20210214')]),
-    'dunas': dict(route=[('96c412dd-cc89-4ec7-b748-95e5d7fd404c', 1), ('11da49be-8ad2-41ae-a4d4-6d3e18036f9e', 1)], box=(53.73, 22.93, 53.83, 23.00), cut=(600, 10600), cell=8.0, margin=2000, radius=48, grade=(-.17, .17), side=0, open=.55,
+    'dunas': dict(route=[('96c412dd-cc89-4ec7-b748-95e5d7fd404c', 1), ('11da49be-8ad2-41ae-a4d4-6d3e18036f9e', 1)], box=(53.73, 22.93, 53.83, 23.00), cut=(600, 10600), cell=8.0, margin=2000, radius=48, grade=(-.2, .2), side=0, open=.55, weave=(30, 340), over=.68,
                   giant=(62, 640), ripple=1.8, rough=(0, 0), drops=0, talus=33, strata=0, seed=23, sat=[('39/Q/YF', '20221117'), ('39/Q/ZF', '20231122')]),
     'janelas': dict(route=[('0f36a456-a60c-44e1-8e48-9e71ebf72f17', -1), ('83a62145-3679-4d8d-807b-f67f97651333', 1), ('a5270cdd-b278-4c99-a49f-580f57b3a28e', -1), ('d519149c-07de-48ed-a87c-72127e5364d0', -1), ('a362bbde-cdd8-4ace-aa56-02bfda708473', 1), ('eb04df25-0641-43e0-927e-7c7cff1fdd8e', -1)],
                     box=(113.55, 35.68, 113.66, 35.77), cell=7.0, margin=2000, radius=11, grade=(-.12, .09), side=0,
@@ -288,6 +289,9 @@ def build(tid):
     P = polyline(tid); lon0, lat0 = P[:, 0].mean(), P[:, 1].mean(); mx, my = 111320 * math.cos(math.radians(lat0)), 110574 + 1110 * math.sin(math.radians(lat0)) ** 2
     X, Y = (P[:, 0] - lon0) * mx, (P[:, 1] - lat0) * my; s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y)
     if 'cut' in T: a, b = T['cut']; X, Y = X[int(a / 2.5):b and int(b / 2.5)], Y[int(a / 2.5):b and int(b / 2.5)]
+    if 'weave' in T:
+        wide, long = T['weave']; X, Y = smooth(X, 22), smooth(Y, 22); dx, dy = np.gradient(X), np.gradient(Y); l = np.hypot(dx, dy); q = np.cumsum(l); off = wide * np.sin(q / long * 2 * math.pi + 1.3 * np.sin(q / 730)) * (.72 + .28 * np.sin(q / 510)) * ease(q / 120) * ease((q[-1] - q) / 120)
+        X, Y = X - dy / l * off, Y + dx / l * off; s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y)
     X, Y = smooth(X, 3.2), smooth(Y, 3.2); X, Y = relax(X, Y, 2.5, T['radius']); s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y); N = len(X)
     X, Y = X + T.get('shift', (0, 0))[0], Y + T.get('shift', (0, 0))[1]; lakes = [(int(a * N), min(int(b * N), N - 1)) for a, b in T.get('lake', [])]
     for a, b in lakes:                                                                                                                                                                    # no gelo a estrada real vira um caminho liso com curvas largas em S
@@ -300,12 +304,12 @@ def build(tid):
     m = T['margin']; c = T['cell']; nx, ny = int((X.max() - X.min() + 2 * m) / c) // 2 * 2 + 1, int((Y.max() - Y.min() + 2 * m) / c) // 2 * 2 + 1; west, north = -(nx - 1) / 2 * c, (ny - 1) / 2 * c
     gx, gy = west + np.arange(nx) * c, north - np.arange(ny) * c; GX, GY = np.meshgrid(gx, gy); far = 20000.; near = tiles(LON(west) - .01, LAT(-north) - .01, LON(-west) + .01, LAT(north) + .01, 14)
     B = near(LON(GX), LAT(GY), 3).astype('f8'); B = gaussian_filter(B, 20 / c)
-    if T.get('giant'): d = cKDTree(np.c_[X, Y]).query(np.c_[GX.ravel(), GY.ravel()], workers=2)[0].reshape(ny, nx); B = gaussian_filter(B, 90 / c) + dunes(GX, GY, *T['giant'], T['seed']) * (.3 + .7 * ease((d - 20) / 130))   # a estrada passa pelas dunas mais baixas, entre as gigantes
+    if T.get('giant'): d = cKDTree(np.c_[X, Y]).query(np.c_[GX.ravel(), GY.ravel()], workers=2)[0].reshape(ny, nx); B = gaussian_filter(B, 90 / c) + dunes(GX, GY, *T['giant'], T['seed']) * (T['over'] + (1 - T['over']) * ease((d - 20) / 130))   # a estrada sobe e desce as gigantes, um pouco mais baixas debaixo dela
     say('estrada', round(N * 2.5), 'm, mapa', nx, 'x', ny, 'relevo', round(B.min()), round(B.max()))
 
     # Altitude da estrada: a do relevo, sem serrilhado e dentro da rampa máxima
     at = lambda F, x, y: map_coordinates(F, [(north - y) / c, (x - west) / c], order=1, mode='nearest')
-    alt = smooth(at(B, X, Y), 24); lo, hi = T['grade'][0] * 2.5, T['grade'][1] * 2.5
+    alt = smooth(at(B, X, Y), 12 if T.get('over') else 24); lo, hi = T['grade'][0] * 2.5, T['grade'][1] * 2.5
     for _ in range(900): d = np.clip(np.diff(alt), lo, hi); f = np.r_[0, np.cumsum(d)]; f += (alt - f).mean(); alt = smooth(alt * .45 + f * .55, 3)
     for a, b in lakes: alt[a:b + 1] = np.median(alt[a:b + 1])
     for _ in range(300 if lakes else 0):                                                                                                                                                  # o gelo é plano; o resto se ajusta a ele

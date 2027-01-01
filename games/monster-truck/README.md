@@ -34,7 +34,7 @@ física e os modos antigos; a adaptação vem depois que esta versão for aprova
 | Pista | Inspirada em | Clima e perigos próprios |
 |---|---|---|
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
-| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, dunas gigantes, saltos de crista, jipes |
+| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, uma duna atrás da outra, com saltos o tempo todo |
 | Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, um trem que cruza a pista e um Yeti |
 | Túnel das Janelas (9 km) | Guoliang, China | noite, farol, túneis com janelas para o abismo |
 | Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
@@ -46,9 +46,15 @@ Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a 
 os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Em Guoliang, o trecho real de túnel é curto,
 e o resto segue a estrada da região. Os dois lagos congelados são inventados, sobre a estrada real.
 
-Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo, e dá para andar fora da pista à
-vontade. Quem cobra o caminho, em todas as pistas, são os checkpoints (`Road.checks`): quem pula um precisa voltar nele,
-e queda só conta no penhasco ou no buraco, devolvendo o caminhão ao último checkpoint.
+Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo. Em todas as pistas, quem sai da
+estrada tem cinco segundos para voltar (`AWAY` em `game.js`); passou disso, conta uma queda e recomeça onde saiu. Quem cai
+no penhasco ou no buraco volta ao último checkpoint (`Road.checks`), marcado por duas linhas de luz verde. Na areia, as
+dunas saem de `jump` em `settings.js`: altura, rampa, descida e folga entre elas.
+
+A imagem usa, em todas as pistas: ruído no chão, marca de pneu que afunda, brilho do molhado e do gelo, sombra de contato
+embaixo do caminhão, céu de fim de tarde, sol baixo (`sunUp` em `looks.js`), reflexo do cenário em poça, gelo e rio, luz
+espalhada na neve e na areia (`scat`), partículas, facho dos faróis, desfoque de movimento e cor de cinema. No Leve ficam
+de fora o reflexo, o desfoque, o ar quente do deserto e o acabamento de cor.
 
 Freio de mão: C ou E no teclado, B ou X no controle, a alavanca na tela. No gelo, andar de lado soma pontos de drift e enche o turbo.
 
