@@ -29,11 +29,11 @@ TRACKS = {
                   sat=[('19/L/FC', '20220821 20230816 20230806 20220617 20220612 20220831 20220627 20240611 20220826')]),
     # Campo aberto (open): sem paredão nem precipício. lake: trechos em que a estrada vira um lago congelado inventado, com
     # curvas largas de drift (frações do caminho). forest: mata em manchas. ripple: dunas pequenas em cima das grandes.
-    # giant: dunas gigantes inventadas, com a altura média em metros e a distância entre cristas. over: quanto delas a estrada sobe.
-    # weave: curvas em S somadas à estrada real, largura e comprimento em metros.
+    # giant: dunas gigantes inventadas, com a altura média em metros e a distância entre cristas. ridges: as que cruzam a pista, com a altura menor, a maior e a
+    # campeã de cada série, a rampa da subida e a da descida. weave: curvas largas em S somadas à estrada real, largura e comprimento em metros.
     'neve': dict(route=[('c6d7d73b-e1b0-48fc-9dfb-6bf8a4544c39', 1)], box=(137.40, 36.55, 137.56, 36.60), cut=(0, 10400), cell=8.0, margin=2000, radius=34, grade=(-.07, .05), side=0, open=.34, shift=(0, -430), tint=(3, 3.1, 3.3),
                  lake=[(.0, .27), (.84, 1.0)], forest=True, rough=(1.2, 3), drops=.25, talus=44, strata=0, seed=17, sat=[('53/S/QA', '20210214')]),
-    'dunas': dict(route=[('96c412dd-cc89-4ec7-b748-95e5d7fd404c', 1), ('11da49be-8ad2-41ae-a4d4-6d3e18036f9e', 1)], box=(53.73, 22.93, 53.83, 23.00), cut=(600, 10600), cell=8.0, margin=2000, radius=48, grade=(-.2, .2), side=0, open=.55, weave=(30, 340), over=.68,
+    'dunas': dict(route=[('96c412dd-cc89-4ec7-b748-95e5d7fd404c', 1), ('11da49be-8ad2-41ae-a4d4-6d3e18036f9e', 1)], box=(53.73, 22.93, 53.83, 23.00), cut=(600, 10600), cell=8.0, margin=2000, radius=240, grade=(-.03, .03), side=0, open=.6, weave=(46, 940), ridges=(26, 38, 50, .46, .42),
                   giant=(62, 640), ripple=1.8, rough=(0, 0), drops=0, talus=33, strata=0, seed=23, sat=[('39/Q/YF', '20221117'), ('39/Q/ZF', '20231122')]),
     'janelas': dict(route=[('0f36a456-a60c-44e1-8e48-9e71ebf72f17', -1), ('83a62145-3679-4d8d-807b-f67f97651333', 1), ('a5270cdd-b278-4c99-a49f-580f57b3a28e', -1), ('d519149c-07de-48ed-a87c-72127e5364d0', -1), ('a362bbde-cdd8-4ace-aa56-02bfda708473', 1), ('eb04df25-0641-43e0-927e-7c7cff1fdd8e', -1)],
                     box=(113.55, 35.68, 113.66, 35.77), cell=7.0, margin=2000, radius=11, grade=(-.12, .09), side=0,
@@ -283,6 +283,27 @@ def dunes(x, y, high, gap, seed):
     return H * np.where(f < top, .4 * ease(u) + .6 * u ** 1.25, np.clip(1 - (f - top) / (1 - top), 0, 1))
 
 
+def crests(T, N, rng):
+    """Dunas gigantes que cruzam a pista, uma atrás da outra: [crista, altura, subida, descida] em metros. Cada largada fica no vale."""
+    small, big, king, up, down = T['ridges']; length = (N - 1) * 2.5; rows = []; s = 45.; n = 0; starts = [length * i / 5 for i in range(1, 5)]
+    while True:
+        h = king if n % 5 == 4 else small + (big - small) * (((n * 2) % 5) / 4 * .8 + .2 * rng.random()); l, l2 = h / up, h / down * 1.12; end = s + l + l2
+        if end > length - 90: return rows
+        pad = next((p for p in starts if s < p + 12 and end > p - 50), None)
+        if pad: s = pad + 12; starts.remove(pad); continue
+        rows.append([round(s + l, 1), round(h, 1), round(l, 1), round(l2, 1)]); s = end + 6 + 12 * rng.random(); n += 1
+
+
+def ridge_grid(rows, s):
+    """Altura das dunas em s: pé macio, subida firme até a crista viva, e descida que se deita no fim. A mesma conta está em road.js."""
+    o = np.zeros(np.shape(s))
+    for at, h, l, l2 in rows: d = np.where(s < at, (s - at) / l, (s - at) / l2); o = np.maximum(o, h * np.where(np.abs(d) < 1, np.where(d < 0, np.clip(1 + d, 0, 1) ** 1.3, np.clip(1 - d, 0, 1) ** 1.3), 0))
+    return o
+
+
+def ridge_at(rows, s): return float(ridge_grid(rows, np.float64(s)))
+
+
 # ---------------------------------------------------------------- pista
 def build(tid):
     t0 = time.time(); T = TRACKS[tid]; rng = np.random.default_rng(T['seed']); say = lambda *a: print(f'[{tid} {time.time() - t0:4.0f}s]', *a, flush=True)
@@ -290,7 +311,7 @@ def build(tid):
     X, Y = (P[:, 0] - lon0) * mx, (P[:, 1] - lat0) * my; s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y)
     if 'cut' in T: a, b = T['cut']; X, Y = X[int(a / 2.5):b and int(b / 2.5)], Y[int(a / 2.5):b and int(b / 2.5)]
     if 'weave' in T:
-        wide, long = T['weave']; X, Y = smooth(X, 22), smooth(Y, 22); dx, dy = np.gradient(X), np.gradient(Y); l = np.hypot(dx, dy); q = np.cumsum(l); off = wide * np.sin(q / long * 2 * math.pi + 1.3 * np.sin(q / 730)) * (.72 + .28 * np.sin(q / 510)) * ease(q / 120) * ease((q[-1] - q) / 120)
+        wide, long = T['weave']; X, Y = smooth(X, 60), smooth(Y, 60); dx, dy = np.gradient(X), np.gradient(Y); l = np.hypot(dx, dy); q = np.cumsum(l); off = wide * np.sin(q / long * 2 * math.pi + 1.3 * np.sin(q / 730)) * (.72 + .28 * np.sin(q / 510)) * ease(q / 120) * ease((q[-1] - q) / 120)
         X, Y = X - dy / l * off, Y + dx / l * off; s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y)
     X, Y = smooth(X, 3.2), smooth(Y, 3.2); X, Y = relax(X, Y, 2.5, T['radius']); s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y); N = len(X)
     X, Y = X + T.get('shift', (0, 0))[0], Y + T.get('shift', (0, 0))[1]; lakes = [(int(a * N), min(int(b * N), N - 1)) for a, b in T.get('lake', [])]
@@ -304,12 +325,12 @@ def build(tid):
     m = T['margin']; c = T['cell']; nx, ny = int((X.max() - X.min() + 2 * m) / c) // 2 * 2 + 1, int((Y.max() - Y.min() + 2 * m) / c) // 2 * 2 + 1; west, north = -(nx - 1) / 2 * c, (ny - 1) / 2 * c
     gx, gy = west + np.arange(nx) * c, north - np.arange(ny) * c; GX, GY = np.meshgrid(gx, gy); far = 20000.; near = tiles(LON(west) - .01, LAT(-north) - .01, LON(-west) + .01, LAT(north) + .01, 14)
     B = near(LON(GX), LAT(GY), 3).astype('f8'); B = gaussian_filter(B, 20 / c)
-    if T.get('giant'): d = cKDTree(np.c_[X, Y]).query(np.c_[GX.ravel(), GY.ravel()], workers=2)[0].reshape(ny, nx); B = gaussian_filter(B, 90 / c) + dunes(GX, GY, *T['giant'], T['seed']) * (T['over'] + (1 - T['over']) * ease((d - 20) / 130))   # a estrada sobe e desce as gigantes, um pouco mais baixas debaixo dela
+    if T.get('giant'): d = cKDTree(np.c_[X, Y]).query(np.c_[GX.ravel(), GY.ravel()], workers=2)[0].reshape(ny, nx); B = gaussian_filter(B, 90 / c) + dunes(GX, GY, *T['giant'], T['seed']) * ease((d - 90) / 190)   # perto da pista quem manda são as dunas que a cruzam
     say('estrada', round(N * 2.5), 'm, mapa', nx, 'x', ny, 'relevo', round(B.min()), round(B.max()))
 
     # Altitude da estrada: a do relevo, sem serrilhado e dentro da rampa máxima
     at = lambda F, x, y: map_coordinates(F, [(north - y) / c, (x - west) / c], order=1, mode='nearest')
-    alt = smooth(at(B, X, Y), 12 if T.get('over') else 24); lo, hi = T['grade'][0] * 2.5, T['grade'][1] * 2.5
+    alt = smooth(at(B, X, Y), 24); lo, hi = T['grade'][0] * 2.5, T['grade'][1] * 2.5
     for _ in range(900): d = np.clip(np.diff(alt), lo, hi); f = np.r_[0, np.cumsum(d)]; f += (alt - f).mean(); alt = smooth(alt * .45 + f * .55, 3)
     for a, b in lakes: alt[a:b + 1] = np.median(alt[a:b + 1])
     for _ in range(300 if lakes else 0):                                                                                                                                                  # o gelo é plano; o resto se ajusta a ele
@@ -317,6 +338,9 @@ def build(tid):
         for a, b in lakes: alt[a:b + 1] = np.median(alt[a:b + 1])
     for _ in range(0 if lakes else 3): d = np.clip(np.diff(alt), lo, hi); f = np.r_[0, np.cumsum(d)]; alt = smooth(f + (alt - f).mean(), 4)
     say('altitude', round(alt[0]), 'a', round(alt[-1]), 'rampa %.3f %.3f' % (np.diff(alt).min() / 2.5, np.diff(alt).max() / 2.5))
+
+    rows = crests(T, N, rng) if 'ridges' in T else []; base = alt
+    if rows: alt = alt + np.array([ridge_at(rows, v) for v in np.arange(N) * 2.5]); say('dunas na pista', len(rows), 'altura', min(r[1] for r in rows), 'a', max(r[1] for r in rows))
 
     # Lado da montanha: +1 à direita de quem desce, -1 à esquerda, perto de 0 no meio das curvas fechadas
     tx, ty = np.gradient(X), np.gradient(Y); l = np.hypot(tx, ty); tx /= l; ty /= l; S = gaussian_filter(B, 50 / c); sy, sx = np.gradient(S, c); ux, uy = at(sx, X, Y), -at(sy, X, Y); g = np.hypot(ux, uy); side = (ux * ty - uy * tx) / np.maximum(g, .02)
@@ -350,7 +374,10 @@ def build(tid):
         one = np.where(w < 0, flat + (a - flat) * np.clip(-w * 1.3, 0, 1), flat + (b - flat) * np.clip(w * 1.3, 0, 1)); f0, f1 = T['fade']; k = np.where(w < 0, ease((D - f0) / (f1 - f0)), ease((D - 40) / (f0 * 1.1 - 40))); one = one + (F - one) * k
         f = np.clip((D - 5) / np.maximum(D + D2 - 10, 1), 0, 1); two = lev + (alt[I2] - lev) * f; return one + (two - one) * ease((210 - D - D2) / 70)
     beyond = ((I == 0) & ((GX - X[0]) * tx[0] + (GY - Y[0]) * ty[0] < -c)) | ((I == N - 1) & ((GX - X[-1]) * tx[-1] + (GY - Y[-1]) * ty[-1] > c)); blue = np.where(beyond, 255, np.clip(np.round(D * 4), 0, 255)).astype('u1')   # depois das pontas não há estrada
-    F = B.copy(); roughness = np.clip(D / 70 - .25, 0, 1); roughness *= roughness * (3 - 2 * roughness)
+    F = B.copy()
+    if rows:                                                                                                                                                                              # a mesma crista da pista segue para os lados, entorta e muda de altura até virar o mar de dunas
+        F = base[I] + (F - base[I]) * ease((D - 25) / 170); far_off = ease((D - 30) / 120); ss = I * 2.5 + (GX - X[I]) * tx[I] + (GY - Y[I]) * ty[I] + far_off * (26 * noise(F.shape, c, 260, 900, 2, rng) + .18 * np.maximum(D - 30, 0)); tall = 1 + far_off * .35 * np.clip(noise(F.shape, c, 200, 900, 2, rng), -1, 1); F += ridge_grid(rows, ss) * tall * (1 - ease((D - 120) / 190))
+    roughness = np.clip(D / 70 - .25, 0, 1); roughness *= roughness * (3 - 2 * roughness)
     slope = np.hypot(*np.gradient(gaussian_filter(F, 30 / c), c)); ridge = 1 - 2 * np.abs(np.tanh(noise(F.shape, c, 60, 900, 2.1, rng) * .7)); fine = noise(F.shape, c, 2.2 * c, 220, 1.7, rng)
     amp = T['rough'][0] + T['rough'][1] * np.clip(slope, 0, 1.6); F += roughness * amp * (ridge * .9 + fine * .5)
     if T['strata']:                                                                                                                                                                       # camadas: degraus de pedra na encosta
@@ -384,9 +411,9 @@ def build(tid):
     veg = np.clip((zoom(nd, (ny / nd.shape[0], nx / nd.shape[1]), order=1) - .12) / .68, 0, 1)
     if T.get('forest'): veg = np.clip((noise(F.shape, c, 50, 900, 1.9, rng) - .25) * .9, 0, 1) * (ice < .02) * np.clip(D / 40 - .8, 0, 1)
     M = np.stack([veg, water, dep], -1); M = (M[::2, ::2] * 255).round().astype('u1'); Image.fromarray(M).save(f'{OUT}/{tid}-m.png', optimize=True)
-    q = slice(None, None, 4); b64 = lambda a, d: base64.b64encode(np.asarray(a).astype(d).tobytes()).decode(); route = np.stack([X[q] * 4 + 32768, -Y[q] * 4 + 32768, alt[q] * 10], 1).round()
+    q = slice(None, None, 4); b64 = lambda a, d: base64.b64encode(np.asarray(a).astype(d).tobytes()).decode(); route = np.stack([X[q] * 4 + 32768, -Y[q] * 4 + 32768, base[q] * 10], 1).round()
     open(f'{OUT}/{tid}.js', 'w').write('// Gerado por tools/build_tracks.py. Traçado: © colaboradores do OpenStreetMap (ODbL). Relevo: Terrain Tiles (AWS).\n'
-        f'(globalThis.TrackData ||= {{}}).{tid} = {{ step: 10, route: "{b64(route, "<u2")}", side: "{b64(np.round(side[q] * 100) + 128, "u1")}", turns: {json.dumps([round(i * 2.5) for i in flips])}, lakes: {json.dumps([[round(a * 2.5), round(b * 2.5)] for a, b in lakes])},\n'
+        f'(globalThis.TrackData ||= {{}}).{tid} = {{ step: 10, route: "{b64(route, "<u2")}", side: "{b64(np.round(side[q] * 100) + 128, "u1")}", turns: {json.dumps([round(i * 2.5) for i in flips])},{' ridges: ' + json.dumps(rows) + ',' if rows else ''} lakes: {json.dumps([[round(a * 2.5), round(b * 2.5)] for a, b in lakes])},\n'
         f'  near: {{ cell: {c:g}, nx: {nx}, ny: {ny}, low: {lo1}, unit: {sc1:.6f} }}, far: {{ cell: {fc:.4f}, nx: {nf}, ny: {nf}, low: {lo2}, unit: {sc2:.6f} }}, photo: {list(big)} }};\n')
     np.savez(os.path.join(CACHE, f'{tid}-out.npz'), F=F, D=D, water=water, dep=dep, veg=veg, X=X, Y=Y, alt=alt, side=side, west=west, north=north, c=c, apex=np.array(flips))
     say({f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in sorted(os.listdir(OUT)) if f.startswith(tid)})

@@ -34,7 +34,7 @@ física e os modos antigos; a adaptação vem depois que esta versão for aprova
 | Pista | Inspirada em | Clima e perigos próprios |
 |---|---|---|
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
-| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, uma duna atrás da outra, com saltos o tempo todo |
+| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, dunas gigantes de 26 a 50 m atravessando a pista, uma atrás da outra, com um voo em cada crista |
 | Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, um trem que cruza a pista e um Yeti |
 | Túnel das Janelas (9 km) | Guoliang, China | noite, farol, túneis com janelas para o abismo |
 | Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
@@ -49,7 +49,7 @@ e o resto segue a estrada da região. Os dois lagos congelados são inventados, 
 Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo. Em todas as pistas, quem sai da
 estrada tem cinco segundos para voltar (`AWAY` em `game.js`); passou disso, conta uma queda e recomeça onde saiu. Quem cai
 no penhasco ou no buraco volta ao último checkpoint (`Road.checks`), marcado por duas linhas de luz verde. Na areia, as
-dunas saem de `jump` em `settings.js`: altura, rampa, descida e folga entre elas.
+dunas gigantes saem de `ridges` em `tools/build_tracks.py`: altura menor, maior e campeã, rampa da subida e da descida. Elas entram no relevo e no leito da pista pela mesma conta.
 
 A imagem usa, em todas as pistas: ruído no chão, marca de pneu que afunda, brilho do molhado e do gelo, sombra de contato
 embaixo do caminhão, céu de fim de tarde, sol baixo (`sunUp` em `looks.js`), reflexo do cenário em poça, gelo e rio, luz

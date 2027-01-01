@@ -18,6 +18,9 @@ const makeRoad = (id, diff = 0) => {
     const v = c => spline(at(k - 1, c), at(k, c), at(k + 1, c), at(k + 2, c), t);
     X[i] = (v(0) - 32768) / 4 * M; Z[i] = (v(1) - 32768) / 4 * M; Y[i] = (v(2) / 10 - BASE) * M; SIDE[i] = clamp((lerp(rawSide[k], rawSide[k + 1], t) - 128) / 100, -1, 1);
   }
+  // Dunas gigantes que cruzam a pista: a mesma conta de tools/build_tracks.py, para a crista ficar viva
+  const ridges = (D.ridges || []).map(([s, h, l, l2]) => ({ s: s * M, h: h * M, l: l * M, l2: l2 * M }));
+  for (const o of ridges) for (let i = Math.max(Math.ceil((o.s - o.l) / DS), 0); i <= (o.s + o.l2) / DS && i < N; i++) { const d = (i * DS - o.s) / (i * DS < o.s ? o.l : o.l2); Y[i] += o.h * Math.max(1 - Math.abs(d), 0) ** 1.3; }
   for (let i = 0; i < N; i++) { const a = Math.max(i - 1, 0), b = Math.min(i + 1, N - 1), x = X[b] - X[a], z = Z[b] - Z[a], l = Math.hypot(x, z); TXs[i] = x / l; TZs[i] = z / l; }
   for (let i = 0; i < N; i++) { const a = Math.max(i - 3, 0), b = Math.min(i + 3, N - 1); BEND[i] = (TXs[a] * TZs[b] - TZs[a] * TXs[b]) / ((b - a) * DS); } // positivo = curva para a direita
   const LENGTH = (N - 1) * DS;
@@ -51,7 +54,7 @@ const makeRoad = (id, diff = 0) => {
     const b = F64(); for (let i = 0; i < N; i++) { let m = FLANK; for (let j = -3; j <= 3; j++) m = Math.min(m, a[clamp(i + j, 0, N - 1)]); b[i] = m; }
     for (let i = 0; i < N; i++) { let t = 0; for (let j = -3; j <= 3; j++) t += b[clamp(i + j, 0, N - 1)]; ext[k][i] = t / 7; }
     for (let i = 0; i < N; i++) { point(i * DS, sg * ext[k][i], p); r[i] = natural(p.x, p.z) - Y[i]; }
-    for (let i = 0; i < N; i++) { let t = 0; for (let j = -4; j <= 4; j++) t += r[clamp(i + j, 0, N - 1)]; rise[k][i] = t / 9; }
+    for (let i = 0; i < N; i++) { let t = 0; const J = ridges.length ? 0 : 4; for (let j = -J; j <= J; j++) t += r[clamp(i + j, 0, N - 1)]; rise[k][i] = t / (2 * J + 1); }
   }
   // Quanto cada ponto é campo aberto: nem paredão nem precipício dos dois lados
   const PLAIN = F64(); { const soft = (r, i) => 1 - ease((r[i] / M - 2.5) / 4) - ease((-r[i] / M - 1.5) / 4); for (let i = 0; i < N; i++) PLAIN[i] = OPEN ? 1 : ease((Math.min(soft(rise[0], i), soft(rise[1], i)) - 0.35) / 0.5); }
@@ -86,13 +89,9 @@ const makeRoad = (id, diff = 0) => {
       pick(buses, t.buses, 60 * M, (s, c) => ({ s, parked: (c + t.i) % 2 === 0 }), 4, 0.0045); // nunca em curva fechada
       pick(slides, many(t.slides), 45 * M, (s, c) => ({ a: s - (12 + 5 * (c % 4)) * M, b: s + (12 + 5 * (c % 4)) * M, keep: 15.5 + 2 * hash(s) }), 2, 0.02, T.cover?.kind === 'tunnel' ? 30 * M : 0);
       const had = rocks.length, want = many(t.rocks); pick(rocks, want, 40 * M, s => ({ s }), 3, 0.006, 12 * M); pick(rocks, want - (rocks.length - had), 32 * M, s => ({ s }), 33, 0.006, 12 * M); // se faltou lugar, aceita pedras mais juntas
-pick(humps, many(t.humps || 0), 26 * M, s => ({ s, h: lerp(0.55, 1.05, hash(s, 25)) * M, l: lerp(4, 7, hash(s, 26)) * M, l2: lerp(4, 7, hash(s, 26)) * M }), 5, 0.02);
+      pick(humps, many(t.humps || 0), 26 * M, s => ({ s, h: lerp(0.55, 1.05, hash(s, 25)) * M, l: lerp(4, 7, hash(s, 26)) * M, l2: lerp(4, 7, hash(s, 26)) * M }), 5, 0.02);
       if (t.ice) { const n = Math.round(t.ice * (0.75 + 0.25 * L.more)), step = (t.to - t.from - 130 * M) / n; for (let c = 0; c < n; c++) { const s = t.from + 70 * M + step * (c + 0.2 + 0.6 * hash(c + t.i * 31, 101)); if (lakeAt(s) > 0) continue; patches.push({ s, u: (hash(s, 102) - 0.5) * 9 * M, a: lerp(11, 24, hash(s, 103)) * M, b: lerp(3.4, 8, hash(s, 104)) * M, k: hash(s, 105) * 40 }); } }
     }
-    // Mar de dunas: uma atrás da outra, do começo ao fim. Pequena, média, grande, e de vez em quando uma gigante; a crista corta a pista em diagonal
-    if (T.jump) { const J = T.jump, size = lerp(0.9, 1.1, clamp((L.more - 0.5) / 1, 0, 1)); let s = 50 * M, n = 0; while (s < LENGTH - 120 * M) {
-      const big = n % 6 === 5, k = ((n * 2 + hash(n, 25)) % 3) / 3, fall = clamp((mix(Y, s) - mix(Y, s + 40 * M)) / (40 * M), 0, 0.2), h = (big ? J.big : lerp(J.h[0], J.h[1], k)) * size * (1 - fall * 2.4) * M, l = h * 1.7 / (big ? J.face * 1.2 : J.face), l2 = h * J.lee, end = s + l + l2, t = stages.find(t => t.i && end > t.from - 48 * M && s < t.from - 12 * M);
-      if (t) { s = t.from - 12 * M; continue; } humps.push({ s: s + l, h, l, l2, big, jump: true, k: (hash(n, 26) - 0.5) * 0.5 }); s = end + lerp(J.flat[0], J.flat[1], hash(n, 27)) * M; n++; } }
     for (const l of [gaps, slides, bridges]) l.sort((p, q) => p.a - q.a); for (const l of [falls, rocks, buses, humps]) l.sort((p, q) => p.s - q.s);
   }
   // Pilares e janelas dos túneis, do lado do vazio
@@ -116,8 +115,7 @@ pick(humps, many(t.humps || 0), 26 * M, s => ({ s, h: lerp(0.55, 1.05, hash(s, 2
   }, rockSide = s => W + (wave(s / (34 * M), 7) - 0.4) * 0.9 * M, rocky = s => rockSide(s) + widen(s) + (lakes.length ? lakeAt(s) * (T.lakeWide || 0) * M : 0);
   const left = s => { const k = (1 + side(s)) / 2; return k > 0.999 ? cliffSide(s) : k < 0.001 ? rocky(s) : lerp(rocky(s), cliffSide(s), k); }, right = s => { const k = (1 + side(s)) / 2; return k > 0.999 ? rocky(s) : k < 0.001 ? cliffSide(s) : lerp(cliffSide(s), rocky(s), k); }, half = (s, sg) => sg > 0 ? right(s) : left(s);
   // Entulho que caiu na pista, ou crista de duna
-  const PILE = 40 * M, piles = Array.from({ length: Math.ceil(LENGTH / PILE) + 2 }, (_, i) => humps.filter(o => o.s + o.l2 * 2.5 + 12 * M > (i - 1) * PILE && o.s - o.l * 2.5 - 12 * M < i * PILE)), NONE = []; // só as dunas de perto de cada ponto
-  function lump(s, u = 0) { let y = 0; for (const o of piles[Math.floor(s / PILE) + 1] || NONE) { const x = s - o.s - (o.k || 0) * u, d = x / (x < 0 ? o.l : o.l2); if (o.jump) { if (d > -1 && d < 1) y += o.h * (d < 0 ? (1 + d) ** 1.7 : (1 - d) ** 1.5); } else if (d > -2.5 && d < 2.5) y += o.h * Math.exp(-d * d); } return y; }
+  function lump(s) { let y = 0; for (const o of humps) { const d = (s - o.s) / (s < o.s ? o.l : o.l2); if (d > -2.5 && d < 2.5) y += o.h * Math.exp(-d * d); } return y; }
   // Altura do leito: mapa real + rampa antes do buraco + chegada um pouco mais baixa
   function level(s) {
     const b = bridgeAt(s); if (b) return lerp(level(b.a), level(b.b), (s - b.a) / b.w);
@@ -141,13 +139,13 @@ pick(humps, many(t.humps || 0), 26 * M, s => ({ s, h: lerp(0.55, 1.05, hash(s, 2
   const swell = (s, sg, o) => ((wave(s / (19 * M) + o / (31 * M), 111 + sg) - 0.5) * 1.5 + (wave(o / (9 * M) - s / (40 * M), 113 + sg) - 0.5) * 0.7) * (1 - lakeAt(s)) * (T.swell || 0) * M; // ondas de neve e de areia fora da pista
   // Altura da encosta fora da estrada, o = distância depois da beira; serve à física e às plantas
   function flank(s, sg, o) {
-    const w = half(s, sg), y = level(s) + (T.jump ? lump(s, sg * w) - lump(s) : 0), e = Math.max(extent(s, sg) - w, M), r = climb(s, sg), t = clamp(o / e, 0, 1), base = y - sg * w * tilt(s), kw = wallness(s, sg), kd = dropness(s, sg);
-    const soft = base + (OPEN ? r * t * lerp(t, 1, t) + (mix(Y, s) - base) * ease(T.jump ? (t - 0.3) / 0.7 : t * 1.15) + swell(s, sg, o) * ease(t * 4) * ease((1 - t) * 4) : r * t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
+    const y = level(s), w = half(s, sg), e = Math.max(extent(s, sg) - w, M), r = climb(s, sg), t = clamp(o / e, 0, 1), base = y - sg * w * tilt(s), kw = wallness(s, sg), kd = dropness(s, sg);
+    const soft = base + (OPEN ? r * t * lerp(t, 1, t) + (mix(Y, s) - base) * ease(t * 1.15) + swell(s, sg, o) * ease(t * 4) * ease((1 - t) * 4) : r * t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
     return lerp(lerp(soft, up, kw), down, kd);
   }
   // Perfil de lado a lado usado pela física e pela malha
   function profile(s, u) {
-    const sg = u < 0 ? -1 : 1, w = half(s, sg), a = Math.abs(u), y = level(s) + (T.jump ? lump(s, clamp(u, -w, w)) - lump(s) : 0), g = gapAt(s), b = bridgeAt(s); let h = y - u * tilt(s);
+    const y = level(s), sg = u < 0 ? -1 : 1, w = half(s, sg), a = Math.abs(u), g = gapAt(s), b = bridgeAt(s); let h = y - u * tilt(s);
     if (a > w) {
       const o = a - w, kw = wallness(s, sg), kd = dropness(s, sg), edge = y - sg * w * tilt(s);
       const verge = edge + (o < VERGE ? 0.5 * Math.sin(o / VERGE * Math.PI) - o * 0.12 : -0.13 * VERGE - (o - VERGE) * 2.6), berm = edge + Math.min(o * 0.2, 2); // dentro do paredão não há chão em cima: quem entra ali saiu da estrada
@@ -190,13 +188,13 @@ pick(humps, many(t.humps || 0), 26 * M, s => ({ s, h: lerp(0.55, 1.05, hash(s, 2
   };
   // Checkpoints: um em cada largada e outros pelo caminho, sempre onde dá para recomeçar: antes da corrida de um buraco ou logo depois dele,
   // longe de pedra e desabamento. Nas pistas abertas ficam no meio das curvas, e assim cortar caminho deixa um para trás.
-  const clear = s => gaps.every(g => s < g.a - 85 * M || s > g.b + 11 * M) && slides.every(d => s < d.a - 16 * M || s > d.b + 9 * M) && rocks.every(r => s < r.s - 60 * M || s > r.s + 20 * M) && humps.every(o => o.jump ? s < o.s - o.l * 0.8 || s > o.s + o.l2 * 0.66 : Math.abs(s - o.s) > 24 * M) && bridges.every(b => s < b.a - 12 * M || s > b.b + 6 * M) && covers.every(c => Math.abs(s - c.a) > 12 * M && Math.abs(s - c.b) > 12 * M) && buses.every(o => Math.abs(s - o.s) > 16 * M) && (!rail || Math.abs(s - rail) > 75 * M);
+  const clear = s => gaps.every(g => s < g.a - 85 * M || s > g.b + 11 * M) && slides.every(d => s < d.a - 16 * M || s > d.b + 9 * M) && rocks.every(r => s < r.s - 60 * M || s > r.s + 20 * M) && humps.every(o => Math.abs(s - o.s) > 24 * M) && ridges.every(o => s < o.s - o.l * 0.8 || s > o.s + o.l2 * 0.9) && bridges.every(b => s < b.a - 12 * M || s > b.b + 6 * M) && covers.every(c => Math.abs(s - c.a) > 12 * M && Math.abs(s - c.b) > 12 * M) && buses.every(o => Math.abs(s - o.s) > 16 * M) && (!rail || Math.abs(s - rail) > 75 * M);
   // Trem: cruza num ponto reto e plano, com chão parecido dos dois lados
   let rail = 0; if (T.train !== undefined) { const t = stages[T.train]; let best = 1e9; for (let s = t.from + 260 * M; s < t.to - 180 * M; s += 10 * M) { if (lakeAt(s) > 0 || patches.some(o => Math.abs(o.s - s) < 45 * M) || humps.some(o => Math.abs(o.s - s) < 60 * M)) continue; let k = sharp(s - 60 * M, s + 60 * M) * 9000; const p = new THREE.Vector3(); let a = level(s); for (const g of [-1, 1]) { a = level(s); for (let u = 20 * M; u <= 300 * M; u += 20 * M) { point(s, g * u, p); const h = natural(p.x, p.z), j = closest(p.x, p.z); k += Math.abs(h - a) * 0.5 + (Math.abs(j * DS - s) > 60 * M && Math.hypot(X[j] - p.x, Z[j] - p.z) < 30 * M ? 60 : 0); a = h; } } if (k < best) { best = k; rail = s; } } }
   const checks = stages.map(t => ({ s: t.i ? t.from - 30 * M : 14 * M, start: t.i }));
   for (let i = 0; i < stages.length; i++) { const end = i + 1 < stages.length ? checks[i + 1].s : LENGTH - 60 * M; let s = checks[i].s; for (;;) { const a = s + (OPEN ? 150 : 130) * M, b = s + (OPEN ? 290 : 240) * M; let at = 0, k = -1; for (let q = a; q < Math.min(b + 260 * M, end - 60 * M); q += 4 * M) { if (q > b && at) break; if (!clear(q)) continue; const v = OPEN ? Math.abs(bend(q)) + 1e-6 : 1 - (q - a) / LENGTH; if (v > k) { k = v; at = q; } } if (!at) break; checks.push({ s: at }); s = at; } }
   for (const g of gaps) { const s = g.b + 14 * M; if (clear(s) && checks.every(c => Math.abs(c.s - s) > 55 * M)) checks.push({ s }); } checks.sort((a, b) => a.s - b.s);
-  return { checks, clear, rail, id, diff, track: T, hard: L, M, DS, N, LENGTH, W, VERGE, FLANK, BASE, stages, gaps, slides, falls, buses, rocks, bridges, humps, covers, pillars, covered, roofAt, sway, gapAt, bridgeAt, left, right, half, side, sd, extent, climb, plain, ice, lakeAt, lakes, patches, open: OPEN, wallness, dropness, crest, bulge, talus, wallU, flank, level, tilt, bend, profile, locate, point, heading, pose, natural, physics, wave, hash, ease, X, Z, TXs, TZs, near, far, cell, west, north, fcell, fwest, altitude: y => y / M + BASE };
+  return { checks, clear, ridges, rail, id, diff, track: T, hard: L, M, DS, N, LENGTH, W, VERGE, FLANK, BASE, stages, gaps, slides, falls, buses, rocks, bridges, humps, covers, pillars, covered, roofAt, sway, gapAt, bridgeAt, left, right, half, side, sd, extent, climb, plain, ice, lakeAt, lakes, patches, open: OPEN, wallness, dropness, crest, bulge, talus, wallU, flank, level, tilt, bend, profile, locate, point, heading, pose, natural, physics, wave, hash, ease, X, Z, TXs, TZs, near, far, cell, west, north, fcell, fwest, altitude: y => y / M + BASE };
 };
 // Só o traçado, em metros, para desenhar o mapa de uma pista que ainda não foi montada
 const routeOf = id => { const s = atob(TrackData[id].route), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); const q = new Uint16Array(a.buffer), o = []; for (let i = 0; i < q.length; i += 3) o.push([(q[i] - 32768) / 4, (q[i + 1] - 32768) / 4, q[i + 2] / 10]); return o; };

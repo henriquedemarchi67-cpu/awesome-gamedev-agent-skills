@@ -26,8 +26,8 @@ const Settings = {
       ],
     },
     dunas: {
-      name: 'Mar de Areia', place: 'Deserto dos Emirados Árabes', about: 'Uma duna atrás da outra, com saltos o tempo todo', traffic: 'jeep', bay: 30, width: 1.55, goal: 'Você atravessou o deserto',
-      open: true, slip: 0.2, swell: 1, jump: { h: [2.4, 4.6], big: 8.5, face: 0.3, lee: 6.6, flat: [3, 9] }, // dunas uma atrás da outra: altura em metros, a gigante, rampa na crista, metros de descida para cada metro de altura e folga entre elas
+      name: 'Mar de Areia', place: 'Deserto dos Emirados Árabes', about: 'Dunas gigantes, uma atrás da outra, e um voo em cada crista', traffic: 'jeep', bay: 30, width: 2.1, goal: 'Você atravessou o deserto',
+      open: true, slip: 0.2, swell: 0.35,
       stages: [
         { name: 'Primeiras dunas', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, gold: 84 },
         { name: 'Crista', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, gold: 84 },
