@@ -35,6 +35,8 @@
   // ---------------------------------------------------------------- caminhão
   const mesh = (geo, mat, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; return m; };
   const me = (() => { const g = new THREE.Group(), wheel = Truck.wheel(), axle = Truck.axle(), wheels = P.HUBS.map(h => { const w = new THREE.Object3D(); w.position.set(h.x, h.y - 1.4, h.z); w.rotation.order = 'YXZ'; return w; }), axles = [-5.2, 5.2].map(z => { const a = new THREE.Object3D(); a.position.set(0, -2.4, z); return a; }), many = (geo, list) => { const m = new THREE.InstancedMesh(geo, geo === wheel ? Fx.tyre : Fx.paint, list.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); return { m, list }; }, shocks = [], links = [], parts = [many(wheel, wheels), many(axle, axles)], lights = Fx.headlights(); for (const z of [-1, 1]) for (const s of [-1, 1]) { for (const d of [-0.75, 0.75]) { const o = new THREE.Object3D(); o.userData = { s, z, a: V(s * 2.15, 1.7, z * 5.2 + d * 1.1), b: V(s * 2.95, 0.15, d) }; shocks.push(o); } const l = new THREE.Object3D(); l.userData = { s, z, a: V(s * 1.35, -1.3, z), b: V(s * 2.2, 0, 0) }; links.push(l); } parts.push(many(Truck.shock(), shocks), many(Truck.link(), links)); const body = mesh(Truck.body(), Fx.paint); g.add(body, lights); lantern.target.position.set(0, -4, -60); g.add(lantern.target); scene.add(g); const o = V(); return { g, body, shocks, links, lean: { x: 0, z: 0, vx: 0, vz: 0 }, acc: V(), wheels, axles, parts, lights, b: P.body(o, 0), p0: V(), q0: new THREE.Quaternion(), roll: 0, steer: 0 }; })();
+  // O caminhão se veste para a pista: pneu de gelo na neve, e por cima o que cai ou voa ali
+  const TYRES = { road: me.parts[0].m.geometry, snow: null }, GROUND = new THREE.Color(); function dressTruck() { me.parts[0].m.geometry = look.ice ? TYRES.snow ||= Truck.wheel(true) : TYRES.road; Fx.u.uCoat.value = look.coat || 0; Fx.u.uClear.value = look.clear || 0; GROUND.set(look.ground); }
   let camReady = false, here = { s: 0, u: 0 }; const prints = new Map();
   function warp(pose) { Object.assign(me.b, P.body(pose.p, pose.yaw)); me.p0.copy(me.b.p); me.q0.copy(me.b.q); me.steer = 0; Object.assign(me.lean, { x: 0, z: 0, vx: 0, vz: 0 }); me.acc.set(0, 0, 0); camReady = false; prints.clear(); Fx.tracks.reset(); const q = locate(me.b.p.x, me.b.p.z); here = { s: q.s, u: q.u }; camera.position.copy(me.b.p); camera.updateMatrixWorld(); World.update(q.s, camera, true); }
 
@@ -119,7 +121,7 @@
     if (growl) { const l = ctx.createOscillator(), d = ctx.createGain(); l.frequency.value = growl; d.gain.value = volume * 0.7; l.connect(d).connect(g.gain); l.start(t); l.stop(t + time * 0.9); } if (hiss) { const n = ctx.createBufferSource(), d = ctx.createGain(); n.buffer = noise; d.gain.value = hiss; n.connect(d).connect(f); n.start(t, Math.random(), time); }
   }
   const trainHorn = v => voice([277, 330, 392, 466, 554], 1.7, 0.085 * v, { attack: 0.12 }), roar = v => { voice([78, 79.6, 117, 156], 1.9, 0.34 * v, { low: 720, fall: 0.55, growl: 27, hiss: 0.9 }); shake = Math.max(shake, 0.3 * v); };
-  function bang(hard, soft) { shake = Math.max(shake, clamp(hard / 60, 0, 1.2)); burst(soft ? 260 : 620, 0.35, clamp(hard / 50, 0.15, 1)); }
+  function bang(hard, soft) { rumble2(clamp(hard / 45, 0.2, 1), 220); shake = Math.max(shake, clamp(hard / 60, 0, 1.2)); burst(soft ? 260 : 620, 0.35, clamp(hard / 50, 0.15, 1)); }
 
   // ---------------------------------------------------------------- controles
   const keys = new Set(), press = { gas: false, brake: false, turbo: false, hand: false }; let wheel = 0, wheelId = null, turned = false;
@@ -131,9 +133,30 @@
   addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', release); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('pointerdown', e => { if (e.pointerType === 'touch') touchOn(); });
   for (const k in press) { const b = $(k), set = v => { press[k] = v; b.classList.toggle('down', v); }; b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture?.(e.pointerId); set(true); }); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => set(false)); }
   { const w = $('wheel'), move = e => { if (e.pointerId !== wheelId) return; const half = w.offsetWidth / 2, d = clamp((spot(e).x - w.offsetLeft - half) / (half - 14), -1, 1); wheel = Math.sign(d) * Math.abs(d) ** 1.6; }; w.addEventListener('pointerdown', e => { e.preventDefault(); wheelId = e.pointerId; w.setPointerCapture?.(e.pointerId); move(e); }); w.addEventListener('pointermove', move); for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) w.addEventListener(t, e => { if (e.pointerId !== wheelId) return; wheelId = null; wheel = 0; }); }
+  // Controle (PS5, Xbox): na corrida dirige; nos menus, direcional ou alavanca escolhe e X confirma
+  const padNow = () => { try { return [...(navigator.getGamepads?.() || [])].find(p => p?.connected && p.buttons.length > 9) || null; } catch { return null; } }; // alguns navegadores bloqueiam dentro de outra página
+  let padOn = false, padWas = {}; const rumble2 = (k, ms) => { if (padOn) try { padNow()?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: k, weakMagnitude: k * 0.6 })?.catch?.(() => {}); } catch {} };
+  const sel = b => { document.querySelector('.sel')?.classList.remove('sel'); if (b) { b.classList.add('sel'); b.scrollIntoView?.({ block: 'nearest' }); } };
+  addEventListener('pointerdown', () => { padOn = false; root.classList.remove('pad'); sel(); });
+  const sheetUp = () => ['map', 'result', 'pause'].map($).find(s => !s.hidden) || (run ? null : $('title'));
+  function padMenu() {
+    const p = padNow(); if (!p) { if (padOn) { padOn = false; root.classList.remove('pad'); sel(); if (matchMedia('(pointer:coarse)').matches) touchOn(); if (run && !run.over && !open()) pause(); } return; }
+    const x = p.axes[0] || 0, y = p.axes[1] || 0, now = { ok: p.buttons[0].pressed, no: p.buttons[1].pressed, tri: p.buttons[3].pressed, opt: p.buttons[9].pressed, next: !!p.buttons[13]?.pressed || !!p.buttons[15]?.pressed || Math.max(x, y) > 0.6, prev: !!p.buttons[12]?.pressed || !!p.buttons[14]?.pressed || Math.min(x, y) < -0.6 }, hit = k => now[k] && !padWas[k];
+    if (!padOn && (p.buttons.some(b => b.pressed) || Math.abs(x) > 0.5 || Math.abs(y) > 0.5)) { padOn = true; root.classList.add('pad'); root.classList.remove('touch'); release(); note('Controle conectado', 1.6); }
+    if (padOn) {
+      const box = sheetUp(), area = box?.id === 'map' ? $('side') : box;
+      if (area) {
+        const all = [...area.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent), main = area.querySelector('#go,#again,#resume,#start'), cur = all.find(b => b.classList.contains('sel')) || (sel(main), main);
+        if (hit('next')) sel(all[(all.indexOf(cur) + 1) % all.length]); else if (hit('prev')) sel(all[(all.indexOf(cur) + all.length - 1) % all.length]);
+        else if (hit('ok')) { const i = all.indexOf(cur); cur?.click(); if (sheetUp() === box) { const now = [...area.querySelectorAll('button')].filter(b => !b.disabled && b.offsetParent); sel(now[i]); } else sel(); }
+        else if (hit('no')) { if (box.id === 'map') $('closeMap').click(); else if (box.id === 'pause') resume(); } else if (hit('opt') && box.id === 'pause') resume();
+      } else if (run) { sel(); if (hit('opt')) pause(); else if (hit('tri') && !run.wait) respawn(); }
+    }
+    padWas = now;
+  }
   function readInput() {
     const on = (...c) => c.some(k => keys.has(k)); let throttle = (on('KeyW', 'ArrowUp') || press.gas || press.turbo ? 1 : 0) - (on('KeyS', 'ArrowDown') || press.brake ? 1 : 0), steer = (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0) + wheel, turbo = on('Space', 'ShiftLeft') || press.turbo, hand = on('KeyC', 'KeyE') || press.hand;
-    const pad = [...(navigator.getGamepads?.() || [])].find(p => p?.connected); if (pad) { const v = b => pad.buttons[b]?.value || 0; if (Math.abs(pad.axes[0]) > 0.12) steer += pad.axes[0]; throttle += v(7) - v(6); turbo ||= v(0) > 0.5; hand ||= v(1) > 0.5 || v(2) > 0.5; }
+    const pad = padNow(); if (pad) { const v = b => pad.buttons[b]?.value || 0, x = pad.axes[0] || 0, d = Math.max(Math.abs(x) - 0.1, 0) / 0.9; steer += Math.sign(x) * d ** 1.3; throttle += v(7) - v(6); turbo ||= v(0) > 0.5; if (v(0) > 0.5 && !v(6)) throttle = 1; hand ||= [1, 2, 4, 5].some(b => v(b) > 0.5); }
     return { throttle: clamp(throttle, -1, 1), steer: clamp(steer, -1, 1), turbo, hand };
   }
 
@@ -179,7 +202,7 @@
   // Andar de lado no gelo soma pontos e enche o turbo
   function driftScore(b) {
     const k = Math.abs(b.slide || 0), v = b.v.length(); if (!run || run.over || lost) { drift.p = 0; return; }
-    if (b.held > 0 && k > 0.22 && v > 26 && Math.abs(here.u) < half(here.s, here.u < 0 ? -1 : 1) + 8 * M) { drift.p += k * v * DT * 2; drift.hold = 0.45; if (drift.p > 25) note(`Drift ${Math.round(drift.p)}`, 0.9); }
+    if ((b.held > 0 || b.icy > 0.5) && k > 0.22 && v > 26 && Math.abs(here.u) < half(here.s, here.u < 0 ? -1 : 1) + 8 * M) { drift.p += k * v * DT * 2; drift.hold = 0.45; if (drift.p > 25) note(`Drift ${Math.round(drift.p)}`, 0.9); }
     else if (drift.p && (drift.hold -= DT) <= 0) { if (drift.p > 25) { run.drift += drift.p; fuel = Math.min(fuel + drift.p / 6, 100); note(`Drift ${Math.round(drift.p)}! Turbo carregado`, 1.6); tone(880, 0.14); tone(1175, 0.2, 0.09); } drift.p = 0; }
   }
   // Volante com peso: vira num ritmo firme e volta para o meio um pouco mais depressa
@@ -251,7 +274,7 @@
   }
   function light(s, now) {
     const n = World.weather(s), k = Fx.sky; scene.fog.color.copy(n.fog); scene.fog.density = n.dens; sun.color.copy(n.sun); sun.intensity = n.pow * (1 + (0.6 / 0.997 - Fx.SUN.y) * 0.9); hemi.intensity = n.hemi; k.top.value.copy(n.top); k.low.value.copy(n.low); k.sunC.value.copy(n.sun); k.cover.value = n.cover; k.glow.value = clamp(n.pow / 4.2, 0.25, 1.2);
-    Fx.u.uWet.value = n.wet; Fx.u.uSunC.value.copy(n.sun).multiplyScalar(n.pow); Fx.u.uMud.value = mud; Fx.u.uTread.value = tread; Fx.beam.uniforms.k.value = n.lamp * 0.5; me.lights.visible = n.lamp > 0.03; if (look.spot) { lantern.intensity = 900 * n.lamp; lantern.position.set(0, 3.2, -6).applyQuaternion(me.g.quaternion).add(me.g.position); } Fx.water.uniforms.light.value = 0.5 + n.pow * 0.11; Fx.grade.warm.value.set(...n.warm); Fx.grade.cool.value.set(...n.cool); Fx.grade.expo.value = n.expo;
+    Fx.u.uWet.value = n.wet; Fx.u.uSunC.value.copy(n.sun).multiplyScalar(n.pow); Fx.u.uMud.value = mud; Fx.u.uTread.value = tread; Fx.u.uBounce.value.copy(GROUND).multiplyScalar(0.25 + n.pow * 0.42); Fx.beam.uniforms.k.value = n.lamp * 0.5; me.lights.visible = n.lamp > 0.03; if (look.spot) { lantern.intensity = 900 * n.lamp; lantern.position.set(0, 3.2, -6).applyQuaternion(me.g.quaternion).add(me.g.position); } Fx.water.uniforms.light.value = 0.5 + n.pow * 0.11; Fx.grade.warm.value.set(...n.warm); Fx.grade.cool.value.set(...n.cool); Fx.grade.expo.value = n.expo;
     if (n.key !== skyKey) { skyKey = n.key; scene.environment = Fx.environment(n.key, look.ground); } const near = waterfalls.reduce((m, f) => Math.min(m, Math.abs(f.s - s)), 1e9) / M; lens = calm ? 0 : lerp(lens, near < 9 && run ? 1 : look.ice ? 0 : n.rain * 0.28, 0.06); Fx.grade.lens.value = lens; return near;
   }
 
@@ -267,7 +290,7 @@
   function size() { const w = turned ? innerHeight : innerWidth, h = turned ? innerWidth : innerHeight; renderer.setSize(w, h, false); Fx.size(w * ratio, h * ratio); camera.aspect = w / h; camera.updateProjectionMatrix(); if (!$('map').hidden) menu(); }
   let last = performance.now(), bank = 0, frame = 0, slow = 0.016; const todo = []; // variações de material ainda por compilar
   function loop(now) {
-    requestAnimationFrame(loop); const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; frame++; if (busy || !$('pause').hidden || !$('map').hidden) return;
+    requestAnimationFrame(loop); const real = (now - last) / 1000, dt = clamp(real, 0, 0.1); last = now; frame++; if (!busy) padMenu(); if (busy || !$('pause').hidden || !$('map').hidden) return;
     if (!run && todo.length && frame > 20) prepare(...todo.shift());
     // Aparelho lento: baixa o nível, depois a nitidez, depois as sombras
     if (real < 0.5 && document.hasFocus()) { slow = lerp(slow, real, 0.03); if (frame > 150 && slow > 0.027) { slow = 0.016; frame = 0; if (save.quality === 'auto' && level > 0) setLevel(level - 1); else if (ratio > 1) { ratio = Math.max(ratio * 0.75, 1); renderer.setPixelRatio(ratio); size(); } else if (renderer.shadowMap.enabled) { renderer.shadowMap.enabled = false; sun.castShadow = false; } } }
@@ -338,7 +361,7 @@
     const id = pick.track, T = cfg.tracks[id], tell = (t, p) => { $('loadText').textContent = t; $('loadBar').style.transform = `scaleX(${p})`; say(t); }; busy = true; release(); $('load').hidden = false; tell('Baixando ' + T.name, 0.05); await breathe();
     let maps; try { [maps] = await Promise.all([loadMaps(id, p => tell('Baixando ' + T.name, 0.05 + p * 0.45)), Fx.dress(T.look)]); } catch (e) { console.error(e); tell('O mapa não baixou. Verifique a internet.', 0); if (!Road) return false; await new Promise(r => setTimeout(r, 2200)); $('load').hidden = true; Object.assign(pick, { track: Road.id, diff: Road.diff, start: 0 }); keep(); want = { ...pick }; busy = false; menu(); startLook(); return false; }
     tell('Abrindo a estrada', 0.55); await breathe(); if (World) { World.free(); run = null; lost = null; } look = T.look; ride = Truck.RIDES[T.traffic]; Road = makeRoad(id, pick.diff); ({ LENGTH, stages, gaps, slides, rocks: rockSites, falls: waterfalls, level: roadY, left, right, half, sd, locate, physics } = Road); Fx.bind(look); boulderSkin(); chipColor(); skyKey = -1; if (look.spot) scene.add(lantern); else scene.remove(lantern);
-    tell('Levantando a serra', 0.62); await breathe(); World = makeWorld(maps); World.build(); scene.add(World.group); tell('Espalhando os perigos', 0.78); await breathe(); populate(); resetWorld(); needs(); hazards = dangers(); pickView(); World.setSpan(level); hemi.groundColor.set(look.ground).lerp(new THREE.Color('#8a8a7c'), look.spot ? 0 : 0.35);
+    tell('Levantando a serra', 0.62); await breathe(); World = makeWorld(maps); World.build(); scene.add(World.group); tell('Espalhando os perigos', 0.78); await breathe(); populate(); resetWorld(); needs(); hazards = dangers(); pickView(); World.setSpan(level); dressTruck(); hemi.groundColor.set(look.ground).lerp(new THREE.Color('#8a8a7c'), look.spot ? 0 : 0.35);
     tell('Acendendo o céu', 0.86); await breathe(); warp(Road.pose(showcase)); for (const t of World.moods()) light(t, 0); lens = 0; light(here.s, 0); // os reflexos do céu de todos os climas da pista
     todo.length = 0; for (const k of [[level, false], [level ? 0 : 1, true], [level ? 0 : 1, false]]) todo.push(k); tell('Preparando a imagem', 0.92); await breathe(); Fx.size(64, 36); renderer.setSize(64, 36, false); prepare(level, true); size(); $('load').hidden = true; busy = false; last = performance.now(); bank = 0; openTitle(); light(here.s, 0); return true;
   }

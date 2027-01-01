@@ -3,7 +3,7 @@ const Truck = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   // Acabamentos: [cor, aspereza, metal]
   const F = {
-    paint: ['#c5231b', 0.22, 0.25], black: ['#131416', 0.5, 0.1], matte: ['#1b1c1e', 0.85, 0], rubber: ['#17171a', 0.9, 0], tread: ['#1d1d20', 0.94, 0], rim: ['#24272b', 0.34, 0.7], chrome: ['#d5d9dd', 0.14, 1], steel: ['#7f858c', 0.4, 0.8],
+    paint: ['#c5231b', 0.22, 0.25], black: ['#232528', 0.5, 0.1], matte: ['#2a2b2e', 0.85, 0], rubber: ['#29292c', 0.9, 0], tread: ['#2f2f32', 0.94, 0], rim: ['#24272b', 0.34, 0.7], chrome: ['#d5d9dd', 0.14, 1], steel: ['#7f858c', 0.4, 0.8],
     frame: ['#2b2e31', 0.4, 0.5], spring: ['#f2b705', 0.4, 0.2], glass: ['#0b1216', 0.04, 0.6], lamp: ['#fff7e0', 0.15, 0], red: ['#8d0f0c', 0.2, 0], amber: ['#e07a10', 0.25, 0], white: ['#eceae2', 0.35, 0.05], green: ['#1f6a4a', 0.35, 0.05], rust: ['#7a5236', 0.9, 0.1], wood: ['#6b5137', 0.9, 0], plank: ['#a5835a', 0.9, 0], plank2: ['#83664a', 0.92, 0], sign: ['#f6c21c', 0.45, 0], line: ['#f4efe2', 0.4, 0.1],
   };
   class Kit {
@@ -36,11 +36,19 @@ const Truck = (() => {
   const poly = pts => new THREE.Shape(pts.map(p => new THREE.Vector2(...p)));
   const R = 3.2;
 
-  function wheel() {
+  function wheel(snow) {
     const k = new Kit(), pro = [[1.78, -1.28], [1.98, -1.52], [2.3, -1.7], [2.62, -1.68], [2.84, -1.46], [2.94, -1.1], [2.98, 0], [2.94, 1.1], [2.84, 1.46], [2.62, 1.68], [2.3, 1.7], [1.98, 1.52], [1.78, 1.28]].map(p => new THREE.Vector2(...p)), turn = [0, 0, Math.PI / 2];
     k.add(new THREE.LatheGeometry(pro, 44), 'rubber', [0, 0, 0], turn);
     const N = 20, lug = (w, h, l, f, place) => { const g = new THREE.BoxGeometry(w, h, l), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.9); p.setZ(i, p.getZ(i) * 0.72); } const q = g.toNonIndexed(); place(q); k.add(q, f); }; // garra mais estreita em cima
-    for (let i = 0; i < N; i++) for (const s of [-1, 1]) { // garra em V: meio, ombro e o dente que desce pela lateral
+    if (snow) { // pneu de gelo: blocos largos com ranhuras, pás no ombro e pregos de aço
+      const n = 18, stud = (x, r, a, big) => { const g = new THREE.CylinderGeometry(0.015, big ? 0.11 : 0.085, big ? 0.34 : 0.26, 6); g.translate(x, r, 0); g.rotateX(a); k.add(g, 'chrome'); };
+      for (let i = 0; i < n; i++) for (const s of [-1, 1]) {
+        const a = (i + (s > 0 ? 0.5 : 0)) / n * Math.PI * 2, d = Math.PI / n;
+        for (const t of [-0.17, 0.17]) lug(0.84, 0.42, 0.27, 'tread', g => { g.rotateY(s * 0.3); g.translate(s * 0.48, R - 0.2, t); g.rotateX(a); }); lug(0.8, 0.5, 0.62, 'tread', g => { g.translate(s * 1.36, R - 0.26, 0); g.rotateX(a + d * 0.9); });
+        lug(0.34, 0.8, 0.5, 'tread', g => { g.rotateZ(-s * 0.16); g.translate(s * 1.72, R - 0.66, 0); g.rotateX(a + d * 0.9); });
+        stud(s * 0.26, R + 0.08, a); stud(s * 0.72, R + 0.08, a + 0.02); stud(s * 1.24, R + 0.08, a + d * 0.9, true); stud(s * 1.58, R + 0.02, a + d * 0.9 + 0.04, true);
+      }
+    } else for (let i = 0; i < N; i++) for (const s of [-1, 1]) { // garra em V: meio, ombro e o dente que desce pela lateral
       const a = (i + (s > 0 ? 0.5 : 0)) / N * Math.PI * 2;
       lug(1.12, 0.5, 0.46, 'tread', g => { g.rotateY(s * 0.62); g.translate(s * 0.44, R - 0.24, -0.16); g.rotateX(a); }); lug(0.72, 0.5, 0.5, 'tread', g => { g.rotateY(s * 0.16); g.translate(s * 1.18, R - 0.27, 0.27); g.rotateX(a); });
       lug(0.3, 0.86, 0.44, 'tread', g => { g.rotateZ(-s * 0.2); g.translate(s * 1.6, R - 0.72, 0.3); g.rotateX(a); });
@@ -48,7 +56,7 @@ const Truck = (() => {
     }
     for (const s of [-1, 1]) {
       const side = [0, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2], ring = (pts, f) => k.add(new THREE.LatheGeometry(pts.slice().reverse().map(([r, y]) => new THREE.Vector2(r, y)), 40), f, [0, 0, 0], side);
-      ring([[1.56, 1.06], [1.6, 1.44], [1.72, 1.54], [1.94, 1.52], [1.98, 1.36]], 'chrome'); ring([[0.01, 0.52], [0.56, 0.52], [0.9, 0.4], [1.36, 0.5], [1.56, 1.06]], 'rim'); // anel que prende o pneu, e o disco escuro lá dentro
+      ring([[1.56, 1.06], [1.6, 1.44], [1.72, 1.54], [1.94, 1.52], [1.98, 1.36]], snow ? 'paint' : 'chrome'); ring([[0.01, 0.52], [0.56, 0.52], [0.9, 0.4], [1.36, 0.5], [1.56, 1.06]], 'rim'); // anel que prende o pneu, e o disco escuro lá dentro
       for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; k.add(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 6), 'steel', [s * 1.56, Math.cos(a) * 1.83, Math.sin(a) * 1.83], turn); }
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, g = new THREE.BoxGeometry(0.2, 1.02, 0.42), p = g.attributes.position; for (let j = 0; j < p.count; j++) if (p.getY(j) < 0) { p.setZ(j, p.getZ(j) * 1.35); p.setX(j, p.getX(j) + s * 0.02); } g.rotateZ(-s * 0.3); g.translate(s * 0.82, 1.06, 0); g.rotateX(a); k.add(g, 'chrome'); }
       k.add(new THREE.CylinderGeometry(0.44, 0.6, 0.5, 20), 'rim', [s * 0.78, 0, 0], [0, 0, -s * Math.PI / 2]); k.add(new THREE.CylinderGeometry(0.3, 0.36, 0.22, 16), 'paint', [s * 1.1, 0, 0], [0, 0, -s * Math.PI / 2]);

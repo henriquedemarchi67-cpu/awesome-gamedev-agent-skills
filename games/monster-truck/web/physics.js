@@ -56,12 +56,13 @@ const Physics = (() => {
 // Drift só com o freio de mão apertado. O peso balança com atraso para o lado de fora da curva (sway); quem joga para um
     // lado e vira para o outro pega o balanço voltando (flick), e a traseira solta mais rápido e com mais ângulo. Soltou, agarra.
     const held = input.hand && !input.locked; b.sway = (b.sway || 0) + (input.steer - (b.sway || 0)) * Math.min(dt * 3.2, 1); const flick = clamp(-b.sway * input.steer * 2.2, 0, 1); b.flick = held ? Math.max((b.flick || 0) - dt * 0.5, flick) : 0; b.held = held ? (b.held || 0) + dt : 0;
-    b.loose = held ? Math.min((b.loose || 0) + dt * (4.5 + 7 * b.flick), 1) : Math.max((b.loose || 0) - dt * 4.5, 0); const loose = b.loose; b.settle = held ? Math.min((b.settle || 0) + dt * 4, 1) : Math.max((b.settle || 0) - dt * 0.7, 0); // depois de soltar, o nariz ainda volta para onde o caminhão anda
+    b.loose = held ? Math.min((b.loose || 0) + dt * (4.5 + 7 * b.flick), 1) : Math.max((b.loose || 0) - dt * 4.5, 0); const loose = b.loose; b.skid = held ? Math.min((b.skid || 0) + dt * 7, 1) : Math.max((b.skid || 0) - dt * (Math.abs(b.slide || 0) > 0.3 && input.throttle > 0.3 ? 0.8 : 1.9), 0); // no gelo (skid) desliza sozinho, com ou sem freio de mão
+    b.settle = held ? Math.min((b.settle || 0) + dt * 4, 1) : Math.max((b.settle || 0) - dt * 0.7, 0); // depois de soltar, o nariz ainda volta para onde o caminhão anda
 
     HUBS.forEach((hub, i) => {
       const { length: free, x: hx, z: hz, hit } = probe(b, hub, venue, up, fwd, right), length = Math.max(free, 0), n = hit ? venue.normal(hx, hz) : UP;
       if (!hit) return;
-      const slip = venue.slip ? venue.slip(hx, hz) : 0; slick += slip; grounded++; normals.add(n);
+      const slip = venue.slip ? venue.slip(hx, hz) : 0; slick += slip; const icy = clamp((slip - 0.45) / 0.4, 0, 1), mix = (a, b) => a + (b - a) * icy; grounded++; normals.add(n);
       const arm = V(hx, venue.height(hx, hz), hz).sub(b.p), pv = b.w.clone().cross(arm).add(b.v);
       const load = clamp(k * (TRAVEL - length) - c * pv.dot(n), 0, share * gravity * (length === 0 ? 9 : 5));
       const spring = n.clone().multiplyScalar(load);
@@ -75,9 +76,9 @@ const Physics = (() => {
       else if (Math.abs(input.throttle) < 0.05) accel = -along * (Math.abs(speed) < 4 ? 14 : 0.7); // quase parado, freio de mão
       else if (input.throttle * along < -4) accel = input.throttle * 95;
       else accel = input.throttle * power * clamp((1 - Math.abs(along) / (input.throttle > 0 ? top : 45)) * 2.5, -0.5, 1);
-      if (slip) accel *= 1 - 0.3 * slip;
-      if (held && i > 1) accel = b.held < 0.28 || input.throttle <= 0.05 ? clamp(-along / dt * 0.25, -34, 34) : accel * 0.9; // trava a traseira por um instante; depois o acelerador segura o ângulo
-      const limit = share * gravity * stats.grip * (1 - slip * (0.28 - 0.18 * loose)) * (1 - (i > 1 ? 0.7 : 0.45) * loose);
+      if (slip) accel *= 1 - mix(0.3, 0.4) * slip;
+      if (held && i > 1) accel = icy > 0.5 || b.held < 0.28 || input.throttle <= 0.05 ? clamp(-along / dt * 0.25, -34, 34) : accel * 0.9; // trava a traseira por um instante; depois o acelerador segura o ângulo
+      const limit = share * gravity * stats.grip * mix((1 - slip * (0.28 - 0.18 * loose)) * (1 - (i > 1 ? 0.7 : 0.45) * loose), (1 - slip * (i < 2 ? 0.66 : 0.75)) * (1 - (i > 1 ? 0.8 : 0.66) * b.skid)); // no gelo a traseira solta antes
       const tire = head.multiplyScalar(accel * share).addScaledVector(side, clamp(-across * share * 0.22 / dt, -limit, limit));
       arm.addScaledVector(up, arm.dot(up) * -0.8);
       force.add(tire); torque.add(arm.cross(tire));
@@ -90,7 +91,9 @@ const Physics = (() => {
       const k = Math.max(loose, b.settle) * 0.9, go = Math.hypot(b.v.x, b.v.z), side = go > 12 ? Math.atan2(b.v.dot(right), Math.max(speed, 1)) : 0;
       const way = Math.atan2(b.v.x, -b.v.z); let veer = way - (b.way ?? way); veer = Math.atan2(Math.sin(veer), Math.cos(veer)) / dt; b.way = way; b.veer = (b.veer || 0) + (clamp(-veer, -2, 2) - (b.veer || 0)) * 0.2; // quanto o caminho já está virando: o nariz acompanha, e o ângulo se segura
       const max = 0.5 + 0.3 * b.flick, wide = Math.max(Math.abs(side) - max, 0) * Math.sign(side), yaw = k && !input.locked ? (b.veer * 0.85 - input.steer * (held ? 1.3 + 1.5 * b.flick : 0.25) * clamp(speed / 40, -1, 1) - side * (held ? 0.45 : 3) - wide * 7 - spin.y) * 8 : 0;
-      b.slide = k * side; assist.set(lean.x * 14 - spin.x * 2, -spin.y * 0.6 * (1 - k) + yaw * k, lean.z * 22 - spin.z * 3);
+      // No gelo o volante aponta o nariz e o caminhão vai de lado; passando do ponto, o nariz volta para onde ele anda
+      const icy = b.icy = clamp((slick / grounded - 0.45) / 0.4, 0, 1), k2 = Math.max(icy, b.skid * 0.85), yaw2 = input.locked ? 0 : (-input.steer * (1.55 + 0.5 * b.skid) * clamp(speed / 40, -1, 1) - side * (1.5 + 0.9 * b.skid) - spin.y) * (4.5 + 4 * b.skid), mix = (a, b) => a + (b - a) * icy;
+      b.slide = mix(k, k2) * side; assist.set(lean.x * 14 - spin.x * 2, mix(-spin.y * 0.6 * (1 - k) + yaw * k, -spin.y * 0.6 * (1 - k2) + yaw2 * k2), lean.z * 22 - spin.z * 3);
     } else {
       const lean = up.y > -0.2 ? local(up.clone().cross(UP)) : V();
       let pitch = -spin.x * 0.8, yaw = -spin.y * 1.2;
@@ -98,7 +101,7 @@ const Physics = (() => {
       if (!input.locked) yaw -= input.steer * 7;
       assist.set(pitch, yaw, lean.z * 9 - spin.z * 2);
     }
-    if (grounded < 2) b.slide = 0;
+    if (grounded < 2) b.slide = b.icy = 0;
     const falling = b.v.y;
     b.v.addScaledVector(force, dt / MASS); b.v.y -= gravity * dt;
     b.w.addScaledVector(world(local(torque).divide(INERTIA).add(assist)), dt);

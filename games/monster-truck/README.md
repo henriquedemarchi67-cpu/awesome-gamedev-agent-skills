@@ -56,7 +56,7 @@ embaixo do caminhão, céu de fim de tarde, sol baixo (`sunUp` em `looks.js`), r
 espalhada na neve e na areia (`scat`), partículas, facho dos faróis, desfoque de movimento e cor de cinema. No Leve ficam
 de fora o reflexo, o desfoque, o ar quente do deserto e o acabamento de cor.
 
-Freio de mão: C ou E no teclado, B ou X no controle, a alavanca na tela. O drift só existe enquanto o freio de mão está apertado: a traseira solta, o volante para dentro abre o ângulo e o contra-esterço segura. Virar para um lado e jogar para o outro faz o peso balançar e a traseira solta mais rápido (`b.sway` e `b.flick` em `physics.js`). Soltou, o pneu agarra. Andar de lado soma pontos e enche o turbo.
+Freio de mão: C ou E no teclado, bolinha, quadrado, L1 ou R1 no controle (B, X, LB ou RB no Xbox), a alavanca na tela. No gelo o caminhão desliza sozinho. Fora dele, o drift só existe enquanto o freio de mão está apertado: a traseira solta, o volante para dentro abre o ângulo e o contra-esterço segura. Virar para um lado e jogar para o outro faz o peso balançar e a traseira solta mais rápido (`b.sway` e `b.flick` em `physics.js`). Soltou, o pneu agarra. Andar de lado soma pontos e enche o turbo.
 
 | Arquivo | O que tem |
 |---|---|
@@ -100,3 +100,5 @@ O mapa é gerado: mudanças feitas nele pelo Studio somem ao rodar `build_assets
 **Rios:** `rivers()` em `tools/build_tracks.py` segue a água morro abaixo pelo relevo, junta os afluentes, escava o leito e grava `maps/<pista>-r.png` (distância até o meio do rio, largura e queda). O shader desenha a margem, a correnteza e a espuma. Areia e neve não têm rio.
 
 **Sujeira:** `grime` em `looks.js` é a cor do chão de cada pista. A lataria suja de baixo para cima e o pneu suja por inteiro; em cima do gelo limpo, não suja.
+
+O caminhão se veste para a pista (`dressTruck` em `game.js`; `coat` e `clear` em `looks.js`): na neve usa pneu com pregos e junta neve por cima, no deserto junta poeira, e em todas recebe a luz que volta do chão. Com controle, o direcional escolhe nos menus, X confirma, triângulo volta para a estrada e Options pausa.
