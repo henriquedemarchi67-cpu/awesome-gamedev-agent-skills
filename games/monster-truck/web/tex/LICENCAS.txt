@@ -1,5 +1,6 @@
 leaves.webp: plantas geradas com EZ-Tree 1.1.0 (https://github.com/dgreenheck/ez-tree), com as folhas e cascas do pacote.
 As fotos de chão e pedra são do Poly Haven (https://polyhaven.com), domínio público (CC0 1.0).
+ice e snow: imagens geradas com IA no ForgeGUI.
 
 MIT License
 

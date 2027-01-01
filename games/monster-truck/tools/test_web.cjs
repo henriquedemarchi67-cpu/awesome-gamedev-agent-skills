@@ -20,10 +20,10 @@ if (part === undefined) {
   let jump = 0, js = 0; for (let s = 5; s < Road.LENGTH; s += 1) { if (Road.gaps.some(g => s > g.a - 2 && s < g.b + 2)) continue; const d = Math.abs(Road.level(s + 1) - Road.level(s)); if (d > jump) { jump = d; js = s; } } ok(jump < 0.6, `maior degrau ${jump.toFixed(2)} em ${m(js)}`);
   const t = Date.now(); for (let i = 0; i < 1e5; i++) v.height(Road.X[i % Road.N] + 3, Road.Z[i % Road.N]); console.log('100 mil alturas em', Date.now() - t, 'ms');
 } else {
-  const st = Road.stages[+part], o = Road.pose(st.from + 12 * M), b = P.body(o.p, o.yaw); let time = 0, falls = [], tip = 0, air = 0, top = 0, hits = 0, still = 0;
-  while (time < 400) { const h0 = Road.locate(b.p.x, b.p.z).s; v.solids = posts.filter(p => Math.abs(p.s - h0) < 40 * M); Road.sway.t = time; P.step(b, pilot(b), T, G, 1 / 60, v); time += 1 / 60; const h = Road.locate(b.p.x, b.p.z), y = Road.level(h.s); top = Math.max(top, b.v.length()); if (!b.grounded) air += 1 / 60; if (b.hit > 12) hits++;
+  const st = Road.stages[+part], o = Road.pose(st.from + 12 * M), b = P.body(o.p, o.yaw); let time = 0, falls = [], tip = 0, air = 0, top = 0, hits = 0, still = 0, drift = 0, angle = 0;
+  while (time < 400) { const h0 = Road.locate(b.p.x, b.p.z).s; v.solids = posts.filter(p => Math.abs(p.s - h0) < 40 * M); Road.sway.t = time; P.step(b, pilot(b), T, G, 1 / 60, v); time += 1 / 60; const h = Road.locate(b.p.x, b.p.z), y = Road.level(h.s); top = Math.max(top, b.v.length()); if (!b.grounded) air += 1 / 60; if (Math.abs(b.slide || 0) > 0.2) drift += 1 / 60; angle = Math.max(angle, Math.abs(b.slide || 0)); if (b.hit > 12) hits++;
     if (h.s > st.to - 3 * M) break; still = b.v.length() < 2 ? still + 1 / 60 : 0; const over = V(0, 1, 0).applyQuaternion(b.q).y < 0.2 && b.v.length() < 20; tip = over ? tip + 1 / 60 : 0;
     if (b.p.y < y - 7 * M || tip > 1.5 || still > 9 || !isFinite(b.p.x)) { falls.push(Math.round(h.s / M) + (tip > 1.5 ? 'capotou' : still > 9 ? 'preso' : '')); const g = Road.gaps.find(g => h.s > g.a - 20 * M && h.s < g.b + 40 * M), q = Road.pose(g ? g.a - 75 * M : h.s + (still > 9 ? 15 : -20) * M); Object.assign(b, P.body(q.p, q.yaw)); tip = still = 0; if (falls.length > 8) break; } }
-  ok(falls.length === 0 && time < 399, `${name} trecho ${+part + 1}: ${time.toFixed(0)} s, quedas [${falls}], batidas ${hits}, no ar ${air.toFixed(1)} s, máxima ${Math.round(top)}`);
+  ok(falls.length === 0 && time < 399, `${name} trecho ${+part + 1}: ${time.toFixed(0)} s, quedas [${falls}], batidas ${hits}, no ar ${air.toFixed(1)} s, de lado ${drift.toFixed(1)} s (até ${Math.round(angle * 57.3)}°), máxima ${Math.round(top)}`);
 }
 process.exitCode = bad ? 1 : 0;

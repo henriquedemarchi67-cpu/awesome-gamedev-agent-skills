@@ -25,14 +25,25 @@ const Settings = {
         { name: 'Vale', gaps: [15, 19, 21, 24], falls: 1, slides: 2, rocks: 2, buses: 3, gold: 125 },
       ],
     },
-    fadas: {
-      sink: [2.3, 2.3], name: 'Trilha das Fadas', place: 'Montanhas do Paquistão', about: 'Cascalho solto e pontes de madeira, sempre subindo', traffic: 'jeep', bay: 24.5, width: 0.97, goal: 'Você chegou ao alto da montanha',
+    dunas: {
+      name: 'Mar de Areia', place: 'Deserto dos Emirados Árabes', about: 'Dunas gigantes, saltos de crista e pé embaixo', traffic: 'jeep', bay: 30, width: 1.55, goal: 'Você atravessou o deserto',
+      open: true, slip: 0.2, swell: 1, jump: { h: [1.5, 3.1], up: [10, 16], down: [8, 12], room: 50 }, // saltos: altura, subida e descida em metros
       stages: [
-        { name: 'Pó', gaps: [10], bridges: 1, falls: 0, slides: 1, rocks: 1, buses: 1, humps: 1, gold: 92 },
-        { name: 'Encosta nua', gaps: [12], bridges: 1, falls: 0, slides: 2, rocks: 2, buses: 1, humps: 2, gold: 92 },
-        { name: 'Pontes', gaps: [13], bridges: 3, falls: 0, slides: 1, rocks: 1, buses: 1, humps: 1, gold: 94 },
-        { name: 'Beirada', gaps: [13, 16], bridges: 1, falls: 1, slides: 3, rocks: 2, buses: 1, humps: 2, gold: 94 },
-        { name: 'Pico', gaps: [15, 19], bridges: 2, falls: 1, slides: 2, rocks: 2, buses: 1, humps: 2, gold: 96 },
+        { name: 'Primeiras dunas', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 4, gold: 72 },
+        { name: 'Crista', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 6, gold: 72 },
+        { name: 'Montanha-russa', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 8, gold: 72 },
+        { name: 'Areia fofa', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 7, gold: 72 },
+        { name: 'Pôr do sol', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 9, gold: 72 },
+      ],
+    },
+    neve: {
+      name: 'Lago Congelado', place: 'Alpes do Japão', about: 'Gelo para fazer drift, neve fofa e vento', traffic: 'truck', bay: 30, width: 1.4, goal: 'Você atravessou o gelo',
+      open: true, slip: 0.3, swell: 0.7, lakeWide: 5, // slip: quanto a neve escorrega (1 = gelo); lakeWide: metros a mais de cada lado no gelo
+      stages: [ // ice: manchas de gelo na neve
+        { name: 'Lago', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, gold: 82 },
+        { name: 'Neve fofa', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 3, ice: 3, gold: 80 },
+        { name: 'Gelo quebrado', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 1, humps: 2, ice: 11, gold: 82 },
+        { name: 'Último lago', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, ice: 4, gold: 84 },
       ],
     },
     janelas: {

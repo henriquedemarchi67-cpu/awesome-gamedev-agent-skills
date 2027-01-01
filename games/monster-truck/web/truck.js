@@ -129,6 +129,8 @@ const Truck = (() => {
   }
   // Baliza listrada na beirada do buraco
   function post() { const k = new Kit(); for (let i = 0; i < 6; i++) k.add(new THREE.CylinderGeometry(0.42, 0.42, 1.25, 12), i % 2 ? 'line' : 'paint', [0, -0.4 + i * 1.25, 0]); return k.done(); }
+  // Baliza alta: vermelha e amarela na neve, de madeira com bandeirola na areia
+  function pole(kind) { const k = new Kit(); if (kind === 'snow') for (let i = 0; i < 7; i++) k.add(new THREE.CylinderGeometry(0.2, 0.2, 2, 7), i % 2 ? 'sign' : 'paint', [0, i * 2, 0]); else { k.bar([0, -1.5, 0], [0, 9, 0], 0.2, 'wood', 6); k.box(0.12, 1.9, 3, 'paint', [0, 7.8, 1.6]); } return k.done(); }
   // Pórtico de madeira que marca o começo de cada trecho
   function gate(span) { const k = new Kit(); for (const s of [-1, 1]) { k.bar([s * span, -6, 0], [s * span, 33, 0], 0.75, 'wood', 9); k.bar([s * span, 26, 0], [s * (span - 5), 32, 0], 0.4, 'wood', 7); } k.bar([-span - 2.5, 32, 0], [span + 2.5, 32, 0], 0.7, 'wood', 9); k.bar([-span - 1, 27, 0], [span + 1, 27, 0], 0.5, 'wood', 9); return k.done(); }
 
@@ -162,5 +164,5 @@ const Truck = (() => {
     k.bar([-half * 0.7, -11, -len / 2], [half * 0.7, -11, -len / 2], 0.4, 'wood', 7); return k.done();
   }
 
-  return { Kit, F, V, wheel, body, axle, bus, ride, RIDES, bridge, sign, post, gate };
+  return { Kit, F, V, wheel, body, axle, bus, ride, RIDES, bridge, sign, post, pole, gate };
 })();

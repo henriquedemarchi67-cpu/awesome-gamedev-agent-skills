@@ -52,12 +52,12 @@ const Physics = (() => {
     const drag = venue.drag ? venue.drag(b.p.x, b.p.z) : 0;
     const top = stats.speed * (input.turbo ? 1.35 : 1) * (1 - drag * 0.45), power = stats.accel * (input.turbo ? 1.8 : 1) * (1 - drag * 0.3);
     const k = share * gravity / SAG, c = 1.25 * Math.sqrt(k * share);
-    let grounded = 0;
+    let grounded = 0, slick = 0;
 
     HUBS.forEach((hub, i) => {
       const { length: free, x: hx, z: hz, hit } = probe(b, hub, venue, up, fwd, right), length = Math.max(free, 0), n = hit ? venue.normal(hx, hz) : UP;
       if (!hit) return;
-      grounded++; normals.add(n);
+      const slip = venue.slip ? venue.slip(hx, hz) : 0; slick += slip; grounded++; normals.add(n);
       const arm = V(hx, venue.height(hx, hz), hz).sub(b.p), pv = b.w.clone().cross(arm).add(b.v);
       const load = clamp(k * (TRAVEL - length) - c * pv.dot(n), 0, share * gravity * (length === 0 ? 9 : 5));
       const spring = n.clone().multiplyScalar(load);
@@ -71,7 +71,8 @@ const Physics = (() => {
       else if (Math.abs(input.throttle) < 0.05) accel = -along * (Math.abs(speed) < 4 ? 14 : 0.7); // quase parado, freio de mão
       else if (input.throttle * along < -4) accel = input.throttle * 95;
       else accel = input.throttle * power * clamp((1 - Math.abs(along) / (input.throttle > 0 ? top : 45)) * 2.5, -0.5, 1);
-      const limit = share * gravity * stats.grip;
+      if (slip) accel *= 1 - 0.4 * slip;
+      const limit = share * gravity * stats.grip * (1 - slip * (i < 2 ? 0.66 : 0.75)); // no gelo a traseira solta antes
       const tire = head.multiplyScalar(accel * share).addScaledVector(side, clamp(-across * share * 0.22 / dt, -limit, limit));
       arm.addScaledVector(up, arm.dot(up) * -0.8);
       force.add(tire); torque.add(arm.cross(tire));
@@ -80,7 +81,10 @@ const Physics = (() => {
     const spin = local(b.w), assist = V();
     if (grounded >= 2) {
       const lean = local(up.clone().cross(normals.normalize()));
-      assist.set(lean.x * 14 - spin.x * 2, -spin.y * 0.6, lean.z * 22 - spin.z * 3);
+      // No gelo o volante aponta o nariz e o caminhão vai de lado; passando do ponto, o nariz volta para onde ele anda
+      const k = clamp((slick / grounded - 0.45) / 0.4, 0, 1), go = Math.hypot(b.v.x, b.v.z), side = go > 12 ? Math.atan2(b.v.dot(right), Math.max(speed, 1)) : 0;
+      const yaw = k && !input.locked ? (-input.steer * 1.55 * clamp(speed / 40, -1, 1) - side * 1.5 - spin.y) * 4.5 : 0;
+      b.slide = k * side; assist.set(lean.x * 14 - spin.x * 2, -spin.y * 0.6 * (1 - k) + yaw * k, lean.z * 22 - spin.z * 3);
     } else {
       const lean = up.y > -0.2 ? local(up.clone().cross(UP)) : V();
       let pitch = -spin.x * 0.8, yaw = -spin.y * 1.2;
@@ -88,6 +92,7 @@ const Physics = (() => {
       if (!input.locked) yaw -= input.steer * 7;
       assist.set(pitch, yaw, lean.z * 9 - spin.z * 2);
     }
+    if (grounded < 2) b.slide = 0;
     const falling = b.v.y;
     b.v.addScaledVector(force, dt / MASS); b.v.y -= gravity * dt;
     b.w.addScaledVector(world(local(torque).divide(INERTIA).add(assist)), dt);
