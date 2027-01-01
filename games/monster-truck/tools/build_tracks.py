@@ -1,0 +1,355 @@
+"""Gera os mapas de uma pista em web/maps/ a partir de dados abertos do lugar real.
+
+Traçado: OpenStreetMap, via Overture Maps (ODbL). Relevo: Terrain Tiles (AWS Open Data).
+Foto: Sentinel-2 (dados Copernicus modificados). O relevo fino e a erosão são calculados aqui.
+
+Uso: pip install numpy scipy numba pillow pyarrow rasterio
+     python3 tools/build_tracks.py <pista|todas> [pasta-de-cache]
+Saída por pista: <id>.js (traçado), <id>-h.png (altura em rg, distância da estrada em b), <id>-f.png (relevo ao longe),
+<id>-m.png (mato, água, entulho), <id>.jpg (foto perto), <id>-f.jpg (foto ao longe).
+"""
+import base64, io, json, math, os, re, struct, sys, time, urllib.request, concurrent.futures as cf
+import numpy as np
+from PIL import Image, ImageFilter
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates, minimum_filter, distance_transform_edt, zoom
+from scipy.spatial import cKDTree
+import numba as nb
+
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'web', 'maps'); os.makedirs(OUT, exist_ok=True)
+CACHE = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '.cache'); os.makedirs(CACHE, exist_ok=True)
+OVERTURE, RELEASE = 'https://overturemaps-us-west-2.s3.amazonaws.com/', '2026-12-16.0'
+COGS = 'https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/'
+
+# route: pedaços da estrada no Overture e o sentido (1 normal, -1 ao contrário). cut: trecho usado, em metros.
+# drop/wall: (corte logo na beira em metros, inclinação depois dele). fade: onde o corte volta ao relevo real.
+# talus: inclinação máxima do entulho. grade: rampa máxima da estrada.
+TRACKS = {
+    'morte': dict(route=[('b3cd43ec-12f6-4cdc-bfcd-163267c0d6e9', 1)], box=(-67.86, -16.34, -67.70, -16.18), cell=10.0, margin=2200, radius=7, grade=(-.15, .015), side=1,
+                  drop=(26, 1.25), wall=(13, .75), fade=(190, 450), rough=(3, 15), drops=1.0, talus=58, strata=0, seed=3,
+                  sat=[('19/L/FC', '20220821 20230816 20230806 20220617 20220612 20220831 20220627 20240611 20220826')]),
+    'fadas': dict(route=[('8c730478-fd60-4899-b099-cac46b54b4fb', 1)], box=(74.48, 35.34, 74.70, 35.54), cut=(4300, None), cell=8.0, margin=2000, radius=9, grade=(-.02, .15), side=0,
+                  drop=(22, 1.15), wall=(7, .85), fade=(160, 420), rough=(3, 20), drops=1.5, talus=39, strata=0, seed=5,
+                  sat=[('43/S/DV', '20230912'), ('43/S/DU', '20190918')]),
+    'teto': dict(route=[('db92f6fc-6812-4c46-aef6-c26909e3e117', 1), ('d25dc57d-0c27-4454-8e08-3ba1ffdb7756', 1), ('ab694cf2-a31c-4b90-b07f-2f3bad2b7899', 1)], box=(76.20, 33.10, 76.34, 33.22), cell=8.0, margin=2200, radius=10, grade=(-.13, .06), side=0,
+                 drop=(34, 1.7), wall=(24, 1.25), fade=(200, 480), rough=(4, 20), drops=1.3, talus=56, strata=.35, seed=8,
+                 sat=[('43/S/FS', '20200909 20211014 20201019'), ('43/S/ES', '20200929')]),
+    'janelas': dict(route=[('0f36a456-a60c-44e1-8e48-9e71ebf72f17', -1), ('83a62145-3679-4d8d-807b-f67f97651333', 1), ('a5270cdd-b278-4c99-a49f-580f57b3a28e', -1), ('d519149c-07de-48ed-a87c-72127e5364d0', -1), ('a362bbde-cdd8-4ace-aa56-02bfda708473', 1), ('eb04df25-0641-43e0-927e-7c7cff1fdd8e', -1)],
+                    box=(113.55, 35.68, 113.66, 35.77), cell=7.0, margin=2000, radius=11, grade=(-.12, .09), side=0,
+                    drop=(70, 3.2), wall=(26, 2.2), fade=(150, 420), rough=(3, 13), drops=.8, talus=72, strata=1, seed=11,
+                    sat=[('49/S/GV', '20220601')]),
+    'curvas': dict(route=[('1615488a-cd6c-4526-bba2-72ee8d67a222', 1), ('a2a750e9-efee-41c5-a960-cde5b174c3fe', 1), ('9e2b5e73-e9d8-459e-b0a6-5b22d560be6c', 1)], box=(40.15, 40.48, 40.32, 40.63), cut=(2600, 14600), cell=8.0, margin=2000, radius=12, grade=(-.105, .0), side=0,
+                   drop=(15, .85), wall=(9, .7), fade=(130, 340), rough=(3, 15), drops=1.2, talus=47, strata=0, seed=13,
+                   sat=[('37/T/FE', '20220909')]),
+}
+TX = lambda lon, n: (lon + 180) / 360 * n
+TY = lambda lat, n: (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n
+ease = lambda t: (lambda q: q * q * (3 - 2 * q))(np.clip(t, 0, 1))
+
+
+def get(url, headers=None):
+    for k in range(5):
+        try: return urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=40).read()
+        except Exception as e: err = e; time.sleep(.6 + k)
+    raise err
+
+
+# ---------------------------------------------------------------- traçado
+def fetch_roads(tid):
+    """Só os pedaços pedidos: lê o índice dos arquivos do Overture e baixa os blocos que tocam a caixa."""
+    import pyarrow.parquet as pq
+    box = TRACKS[tid]['box']; want = {i for i, _ in TRACKS[tid]['route']}
+
+    class Remote(io.RawIOBase):
+        def __init__(s, k, n): s.k, s.n, s.p = k, n, 0
+        def readable(s): return True
+        def seekable(s): return True
+        def tell(s): return s.p
+        def seek(s, o, w=0): s.p = o if w == 0 else s.p + o if w == 1 else s.n + o; return s.p
+        def read(s, n=-1):
+            n = s.n - s.p if n < 0 else n
+            if not n: return b''
+            d = get(OVERTURE + s.k, {'Range': f'bytes={s.p}-{s.p + n - 1}'}); s.p += len(d); return d
+
+    files = re.findall(r'<Key>([^<]+parquet)</Key>.*?<Size>(\d+)', get(f'{OVERTURE}?list-type=2&prefix=release/{RELEASE}/theme=transportation/type=segment/').decode())
+
+    def blocks(a):
+        m = pq.ParquetFile(Remote(a[0], int(a[1])), pre_buffer=False).metadata; out = []; at = {m.row_group(0).column(i).path_in_schema: i for i in range(m.num_columns)}
+        for g in range(m.num_row_groups):
+            s = {c: m.row_group(g).column(at['bbox.' + c]).statistics for c in ('xmin', 'xmax', 'ymin', 'ymax')}
+            if s['xmin'].min <= box[2] and s['xmax'].max >= box[0] and s['ymin'].min <= box[3] and s['ymax'].max >= box[1]: out.append((*a, g))
+        return out
+
+    def line(b):
+        e = '<' if b[0] == 1 else '>'; n = struct.unpack(e + 'II', b[1:9])[1]; return [struct.unpack(e + 'dd', b[9 + 16 * i:25 + 16 * i]) for i in range(n)]
+
+    with cf.ThreadPoolExecutor(24) as ex: hits = sum(ex.map(blocks, files), [])
+    got = {}
+    for k, n, g in hits:
+        for r in pq.ParquetFile(Remote(k, int(n)), pre_buffer=False).read_row_group(g, columns=['id', 'geometry']).to_pylist():
+            if r['id'] in want: got[r['id']] = line(r['geometry'])
+    return got
+
+
+def cached(name, make):
+    p = os.path.join(CACHE, name)
+    if not os.path.exists(p): json.dump(make(), open(p, 'w'))
+    return json.load(open(p))
+
+
+def polyline(tid):
+    segs = cached(f'{tid}-roads.json', lambda: fetch_roads(tid)); P = []
+    for i, d in TRACKS[tid]['route']:
+        g = segs[i][::d]; P += g if not P else g[1:]
+    return np.array(P)
+
+
+# ---------------------------------------------------------------- relevo
+def tiles(lon0, lat0, lon1, lat1, z):
+    """Mosaico de altitude e uma função (lon, lat) -> altitude."""
+    n = 2 ** z; x0, x1, y0, y1 = int(TX(lon0, n)), int(TX(lon1, n)), int(TY(lat1, n)), int(TY(lat0, n)); H = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256), 'f4')
+
+    def one(t):
+        p = os.path.join(CACHE, f'dem-{z}-{t[0]}-{t[1]}.png')
+        if not os.path.exists(p): open(p, 'wb').write(get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{t[0]}/{t[1]}.png'))
+        a = np.array(Image.open(p).convert('RGB')).astype('f4'); return t, a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
+    with cf.ThreadPoolExecutor(20) as ex:
+        for (x, y), a in ex.map(one, [(x, y) for x in range(x0, x1 + 1) for y in range(y0, y1 + 1)]): H[(y - y0) * 256:(y - y0 + 1) * 256, (x - x0) * 256:(x - x0 + 1) * 256] = a
+    bad = H < -100
+    if bad.any(): bad = gaussian_filter(bad.astype('f4'), 2) > .02; H = H[tuple(distance_transform_edt(bad, return_distances=False, return_indices=True))]
+    return lambda lon, lat, order=1: map_coordinates(H, [(TY(lat, n) - y0) * 256 - .5, (TX(lon, n) - x0) * 256 - .5], order=order, mode='nearest')
+
+
+def smooth(a, w): return gaussian_filter1d(a, w, mode='nearest')
+
+
+def relax(X, Y, step, rmin):
+    """Abre as curvas mais fechadas que rmin, sem mexer no resto."""
+    for it in range(4000):
+        dx, dy = np.gradient(X), np.gradient(Y); l = np.hypot(dx, dy); k = np.abs(np.gradient(np.unwrap(np.arctan2(dy, dx)))) / l
+        w = np.clip(smooth(np.clip(k * rmin - .92, 0, 1.5), 2) * 3, 0, 1)
+        if it > 10 and (k[3:-3] * rmin).max() < 1.06: break
+        for A in (X, Y): A[1:-1] += .45 * w[1:-1] * (A[:-2] + A[2:] - 2 * A[1:-1])
+        if it % 5 == 4: s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.linspace(0, s[-1], round(s[-1] / step) + 1); X, Y = np.interp(t, s, X), np.interp(t, s, Y)
+    return X, Y
+
+
+@nb.njit(cache=True)
+def erode(h, mask, n, life, seed, inertia, cap, dig, drop, evap, grav, R, W, back):
+    """Erosão hidráulica: cada gota desce o relevo, cava onde corre depressa e larga o que carrega onde freia."""
+    np.random.seed(seed); H, L = h.shape; br = R.shape[0]
+    for _ in range(n):
+        x = np.random.random() * (L - 3) + 1; y = np.random.random() * (H - 3) + 1; dx = dy = 0.; v = 1.; water = 1.; sed = 0.
+        for _ in range(life):
+            i, j = int(y), int(x); u, w = x - j, y - i; a, b, c, d = h[i, j], h[i, j + 1], h[i + 1, j], h[i + 1, j + 1]
+            gx = (b - a) * (1 - w) + (d - c) * w; gy = (c - a) * (1 - u) + (d - b) * u; here = a * (1 - u) * (1 - w) + b * u * (1 - w) + c * (1 - u) * w + d * u * w
+            dx = dx * inertia - gx * (1 - inertia); dy = dy * inertia - gy * (1 - inertia); l = math.sqrt(dx * dx + dy * dy)
+            if l < 1e-7: break
+            dx /= l; dy /= l; nx, ny = x + dx, y + dy
+            if nx < 1 or ny < 1 or nx > L - 3 or ny > H - 3: break
+            p, q = int(ny), int(nx); u2, w2 = nx - q, ny - p; new = h[p, q] * (1 - u2) * (1 - w2) + h[p, q + 1] * u2 * (1 - w2) + h[p + 1, q] * (1 - u2) * w2 + h[p + 1, q + 1] * u2 * w2; dh = new - here
+            c0 = min(max(-dh, .008) * v * water * cap, .12)
+            if sed > c0 or dh > 0:
+                m = min(min(dh, sed) if dh > 0 else (sed - c0) * drop, .05); sed -= m
+                for (a1, b1, f) in ((i, j, (1 - u) * (1 - w)), (i, j + 1, u * (1 - w)), (i + 1, j, (1 - u) * w), (i + 1, j + 1, u * w)): h[a1, b1] += m * f * mask[a1, b1]; back[a1, b1] += m * f
+            else:
+                m = min((c0 - sed) * dig, -dh * .5)
+                for t in range(br):
+                    a1, b1 = i + R[t, 0], j + R[t, 1]
+                    if 0 <= a1 < H and 0 <= b1 < L: g = m * W[t] * mask[a1, b1]; h[a1, b1] -= g; back[a1, b1] -= g; sed += g
+            v = min(math.sqrt(max(v * v * .9 - dh * grav, .01)), 3.); water *= 1 - evap; x, y = nx, ny
+
+
+@nb.njit(cache=True)
+def slump(h, mask, tan, n):
+    """Encosta mais íngreme que o entulho aguenta escorrega para o vizinho mais baixo."""
+    H, L = h.shape
+    for it in range(n):
+        for i in range(1, H - 1):
+            for j in range(1, L - 1):
+                best = 0.; a = b = 0
+                for di in (-1, 0, 1):
+                    for dj in (-1, 0, 1):
+                        if di or dj:
+                            e = (h[i, j] - h[i + di, j + dj]) / math.sqrt(di * di + dj * dj) - tan[i, j]
+                            if e > best: best = e; a = di; b = dj
+                if best > 0: m = best * .28 * min(mask[i, j], mask[i + a, j + b]); h[i, j] -= m; h[i + a, j + b] += m
+
+
+@nb.njit(cache=True)
+def flow(h, order):
+    """Quanta água passa por cada ponto: da mais alta para a mais baixa, dividida pelos vizinhos de baixo."""
+    H, L = h.shape; A = np.ones((H, L), np.float64)
+    for k in order:
+        i, j = k // L, k % L
+        if i < 1 or j < 1 or i > H - 2 or j > L - 2: continue
+        t = 0.
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                if di or dj:
+                    e = (h[i, j] - h[i + di, j + dj]) / math.sqrt(di * di + dj * dj)
+                    if e > 0: t += e ** 3
+        if t <= 0: continue
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                if di or dj:
+                    e = (h[i, j] - h[i + di, j + dj]) / math.sqrt(di * di + dj * dj)
+                    if e > 0: A[i + di, j + dj] += A[i, j] * e ** 3 / t
+    return A
+
+
+@nb.njit(cache=True)
+def fill(h, order, eps):
+    """Tapa os buracos sem saída para a água achar o caminho (Priority-Flood simples, por varredura)."""
+    H, L = h.shape; w = np.full((H, L), 1e9); w[0] = h[0]; w[-1] = h[-1]; w[:, 0] = h[:, 0]; w[:, -1] = h[:, -1]
+    for it in range(60):
+        ch = False
+        for s in range(4):
+            I = range(1, H - 1) if s < 2 else range(H - 2, 0, -1); J = range(1, L - 1) if s % 2 == 0 else range(L - 2, 0, -1)
+            for i in I:
+                for j in J:
+                    if w[i, j] > h[i, j]:
+                        m = min(w[i - 1, j], w[i + 1, j], w[i, j - 1], w[i, j + 1], w[i - 1, j - 1], w[i - 1, j + 1], w[i + 1, j - 1], w[i + 1, j + 1]) + eps; q = h[i, j] if h[i, j] >= m else m
+                        if q < w[i, j]: w[i, j] = q; ch = True
+        if not ch: break
+    return w
+
+
+def noise(shape, cell, lo, hi, beta, rng):
+    """Ruído fractal com ondas entre lo e hi metros."""
+    fy = np.fft.fftfreq(shape[0], cell)[:, None]; fx = np.fft.rfftfreq(shape[1], cell)[None]; f = np.hypot(fx, fy); a = np.where((f > 1 / hi) & (f < 1 / lo), np.maximum(f, 1e-9) ** -beta, 0)
+    n = np.fft.irfft2(a * np.exp(2j * np.pi * rng.random(a.shape)), s=shape); return (n / n.std()).astype('f4')
+
+
+# ---------------------------------------------------------------- foto
+def scene_url(tile, date):
+    p = f'{tile}/{date[:4]}/{int(date[4:6])}/'; t = get(f'{COGS[:COGS.index("sentinel-s2")]}?list-type=2&delimiter=/&prefix=sentinel-s2-l2a-cogs/{p}').decode()
+    k = [x for x in re.findall(r'<Prefix>([^<]+)</Prefix>', t) if date in x]; return [COGS[:COGS.index('sentinel-s2')] + x for x in k]
+
+
+def photo(tid, bounds, W, H, tag, nd=False):
+    """Mosaico das cenas numa caixa; com várias datas, fica a mais escura de cada ponto (nuvem é clara)."""
+    p = os.path.join(CACHE, f'{tid}-{tag}.npz')
+    if os.path.exists(p): d = np.load(p); return d['rgb'], d['ndvi'], float(d['el']), float(d['az'])
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN='EMPTY_DIR', GDAL_HTTP_TIMEOUT='40', GDAL_HTTP_MAX_RETRY='4', GDAL_HTTP_RETRY_DELAY='1', VSI_CACHE='TRUE', GDAL_CACHEMAX='256')
+    import rasterio
+    from rasterio.warp import reproject, Resampling
+    from rasterio.transform import from_bounds
+    jobs = [(u, k) for k, (tile, dates) in enumerate(TRACKS[tid]['sat']) for d in dates.split() for u in scene_url(tile, d)]; T = from_bounds(*bounds, W, H)
+
+    def band(url, file, n, dtype):
+        out = np.zeros((n, H, W), dtype)
+        with rasterio.open(url + file) as s:
+            for i in range(n): reproject(rasterio.band(s, i + 1), out[i], src_nodata=0, dst_transform=T, dst_crs='EPSG:4326', resampling=Resampling.cubic if W < 2500 and tag == 'perto' else Resampling.average)
+        return out
+
+    def scene(j):
+        u, k = j
+        try:
+            a = band(u, 'TCI.tif', 3, 'uint8'); v = np.zeros((H, W), 'f4')
+            if nd: r, i = band(u, 'B04.tif', 1, 'uint16')[0].astype('f4'), band(u, 'B08.tif', 1, 'uint16')[0].astype('f4'); v = (i - r) / np.maximum(i + r, 1)
+            m = json.loads(get(u + u.rstrip('/').split('/')[-1] + '.json'))['properties']; return k, a, v, m.get('view:sun_elevation', 50), m.get('view:sun_azimuth', 150)
+        except Exception as e: print('  cena pulada', u[-26:], type(e).__name__); return None
+    with cf.ThreadPoolExecutor(6) as ex: S = [x for x in ex.map(scene, jobs) if x]
+    rgb = np.zeros((3, H, W), 'uint8'); ndvi = np.zeros((H, W), 'f4')
+    for k in range(len(TRACKS[tid]['sat'])):
+        g = [x for x in S if x[0] == k]
+        if not g: continue
+        A = np.stack([x[1] for x in g]); V = np.stack([x[2] for x in g]); lum = A.sum(1).astype('f4'); lum[lum == 0] = 1e9; n = len(g); o = np.argsort(lum, 0)[max((lum < 1e9).sum(0).min() // 3, 0) if n > 2 else 0]
+        a = np.take_along_axis(A, o[None, None].repeat(3, 1), 0)[0]; v = np.take_along_axis(V, o[None], 0)[0]; hole = rgb.sum(0) == 0; rgb[:, hole] = a[:, hole]; ndvi[hole] = v[hole]
+    hole = rgb.sum(0) == 0
+    if hole.any() and not hole.all(): ix = distance_transform_edt(hole, return_distances=False, return_indices=True); rgb = rgb[:, ix[0], ix[1]]; ndvi = ndvi[ix[0], ix[1]]
+    el, az = S[0][3], S[0][4]; np.savez_compressed(p, rgb=rgb, ndvi=ndvi, el=el, az=az); return rgb, ndvi, float(el), float(az)
+
+
+def develop(rgb, hgt, cell, el, az, path, size, gain, q):
+    """Tira a sombra da hora da foto, porque a luz do jogo é outra, e clareia."""
+    a = rgb.transpose(1, 2, 0).astype('f4') / 255; h = zoom(hgt, (a.shape[0] / hgt.shape[0], a.shape[1] / hgt.shape[1]), order=1); c = cell * hgt.shape[1] / a.shape[1]; gy, gx = np.gradient(gaussian_filter(h, 15 / c), c)
+    z = math.radians(el); A = math.radians(az); sx, sy, sz = math.sin(A) * math.cos(z), -math.cos(A) * math.cos(z), math.sin(z); lit = (-gx * sx - gy * sy + sz) / np.sqrt(gx ** 2 + gy ** 2 + 1)
+    a = a ** 1.6 * np.clip((sz + .32) / (np.clip(lit, -.05, 1) + .32), .6, 2.3)[..., None]; a = np.clip(a * gain, 0, 1) ** (1 / 1.9)
+    im = Image.fromarray((a * 255).astype('uint8')).resize(size, Image.LANCZOS).filter(ImageFilter.UnsharpMask(1.6, 70, 2)); im.save(path, quality=q); return a
+
+
+# ---------------------------------------------------------------- pista
+def build(tid):
+    t0 = time.time(); T = TRACKS[tid]; rng = np.random.default_rng(T['seed']); say = lambda *a: print(f'[{tid} {time.time() - t0:4.0f}s]', *a, flush=True)
+    P = polyline(tid); lon0, lat0 = P[:, 0].mean(), P[:, 1].mean(); mx, my = 111320 * math.cos(math.radians(lat0)), 110574 + 1110 * math.sin(math.radians(lat0)) ** 2
+    X, Y = (P[:, 0] - lon0) * mx, (P[:, 1] - lat0) * my; s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y)
+    if 'cut' in T: a, b = T['cut']; X, Y = X[int(a / 2.5):b and int(b / 2.5)], Y[int(a / 2.5):b and int(b / 2.5)]
+    X, Y = smooth(X, 3.2), smooth(Y, 3.2); X, Y = relax(X, Y, 2.5, T['radius']); s = np.r_[0, np.cumsum(np.hypot(np.diff(X), np.diff(Y)))]; t = np.arange(0, s[-1], 2.5); X, Y = np.interp(t, s, X), np.interp(t, s, Y); N = len(X)
+    cx, cy = (X.min() + X.max()) / 2, (Y.min() + Y.max()) / 2; X -= cx; Y -= cy; lon0 += cx / mx; lat0 += cy / my; LON = lambda x: lon0 + x / mx; LAT = lambda y: lat0 + y / my
+    m = T['margin']; c = T['cell']; nx, ny = int((X.max() - X.min() + 2 * m) / c) // 2 * 2 + 1, int((Y.max() - Y.min() + 2 * m) / c) // 2 * 2 + 1; west, north = -(nx - 1) / 2 * c, (ny - 1) / 2 * c
+    gx, gy = west + np.arange(nx) * c, north - np.arange(ny) * c; GX, GY = np.meshgrid(gx, gy); far = 20000.; near = tiles(LON(west) - .01, LAT(-north) - .01, LON(-west) + .01, LAT(north) + .01, 14)
+    B = near(LON(GX), LAT(GY), 3).astype('f8'); B = gaussian_filter(B, 20 / c); say('estrada', round(N * 2.5), 'm, mapa', nx, 'x', ny, 'relevo', round(B.min()), round(B.max()))
+
+    # Altitude da estrada: a do relevo, sem serrilhado e dentro da rampa máxima
+    at = lambda F, x, y: map_coordinates(F, [(north - y) / c, (x - west) / c], order=1, mode='nearest')
+    alt = smooth(at(B, X, Y), 24); lo, hi = T['grade'][0] * 2.5, T['grade'][1] * 2.5
+    for _ in range(900): d = np.clip(np.diff(alt), lo, hi); f = np.r_[0, np.cumsum(d)]; f += (alt - f).mean(); alt = smooth(alt * .45 + f * .55, 3)
+    for _ in range(3): d = np.clip(np.diff(alt), lo, hi); f = np.r_[0, np.cumsum(d)]; alt = smooth(f + (alt - f).mean(), 4)
+    say('altitude', round(alt[0]), 'a', round(alt[-1]), 'rampa %.3f %.3f' % (np.diff(alt).min() / 2.5, np.diff(alt).max() / 2.5))
+
+    # Lado da montanha: +1 à direita de quem desce, -1 à esquerda, perto de 0 no meio das curvas fechadas
+    tx, ty = np.gradient(X), np.gradient(Y); l = np.hypot(tx, ty); tx /= l; ty /= l; S = gaussian_filter(B, 50 / c); sy, sx = np.gradient(S, c); ux, uy = at(sx, X, Y), -at(sy, X, Y); g = np.hypot(ux, uy); side = (ux * ty - uy * tx) / np.maximum(g, .02)
+    k = np.gradient(smooth(np.unwrap(np.arctan2(ty, tx)), 3)); turn = np.cumsum(k); peak = np.abs(smooth(k, 3)); apex = []                                                                   # curvas de mais de 115 graus em 80 m
+    for i in np.argsort(-peak):
+        if peak[i] < math.radians(3): break
+        v = turn[min(i + 16, N - 1)] - turn[max(i - 16, 0)]
+        if abs(v) > math.radians(115) and all(abs(i - j) > 14 for j, _ in apex): apex.append((int(i), v))
+    apex.sort()
+    if T['side']: side = np.full(N, float(T['side'])); flips = []
+    else:                                                                                                                                                                                # entre duas voltas o lado é um só: vale a maioria
+        cuts = [0] + [i for i, _ in apex] + [N]; sg = np.zeros(N)
+        for a, b in zip(cuts, cuts[1:]):
+            q = side[a + 6:b - 6] if b - a > 20 else side[a:b]; sg[a:b] = 1 if q.sum() > 0 else -1
+            if b - a > 130: f = np.where(smooth(side[a:b], 22) * sg[a] < -.35, -sg[a], sg[a]); sg[a:b] = np.where(smooth(f, 14) > 0, 1, -1)                                                # vira de lado no meio só se durar
+        flips = [i for i, _ in apex if sg[max(i - 3, 0)] * sg[min(i + 3, N - 1)] < 0]; side = np.clip(smooth(sg, 4.5) * 1.1, -1, 1)
+    say('curvas fechadas', len(apex), 'com troca de lado', [round(i * 2.5) for i in flips], 'lado esquerdo %.0f%%' % ((side < 0).mean() * 100))
+
+    # Distância até a estrada, e até a segunda perna quando as curvas se empilham
+    cuts = [0] + [i for i, _ in apex] + [N - 1]; legs = [(a, b) for a, b in zip(cuts, cuts[1:]) if b > a]; D = np.full((ny, nx), 1e9); I = np.zeros((ny, nx), int); LEG = np.zeros((ny, nx), int); D2 = D.copy(); I2 = I.copy(); pts = np.c_[GX.ravel(), GY.ravel()]
+    for q, (a, b) in enumerate(legs):
+        d, i = cKDTree(np.c_[X[a:b + 1], Y[a:b + 1]]).query(pts, workers=2); d = d.reshape(ny, nx); i = i.reshape(ny, nx) + a; one = d < D; two = ~one & (d < D2)
+        D2 = np.where(one, D, np.where(two, d, D2)); I2 = np.where(one, I, np.where(two, i, I2)); I = np.where(one, i, I); D = np.where(one, d, D)
+    u = (GX - X[I]) * ty[I] - (GY - Y[I]) * tx[I]; w = np.sign(u) * side[I]; lev = alt[I]; floor = gaussian_filter(minimum_filter(B, size=int(1100 / c) | 1), 160 / c)
+
+    def carve(F):
+        """Abre a encosta: precipício de um lado, paredão do outro, e rampa entre pernas empilhadas."""
+        e = np.maximum(D - 4, 0); dn = lev - (T['drop'][0] * (1 - np.exp(-e / 9)) + T['drop'][1] * e); up = lev + T['wall'][0] * (1 - np.exp(-e / 8)) + T['wall'][1] * e
+        a = np.minimum(F, np.maximum(dn, np.minimum(floor + 4, lev - 18))); b = np.maximum(F, up); flat = np.clip(F, lev - e * .5, lev + e * .35)
+        one = np.where(w < 0, flat + (a - flat) * np.clip(-w * 1.3, 0, 1), flat + (b - flat) * np.clip(w * 1.3, 0, 1)); f0, f1 = T['fade']; k = np.where(w < 0, ease((D - f0) / (f1 - f0)), ease((D - 40) / (f0 * 1.1 - 40))); one = one + (F - one) * k
+        f = np.clip((D - 5) / np.maximum(D + D2 - 10, 1), 0, 1); two = lev + (alt[I2] - lev) * f; return one + (two - one) * ease((210 - D - D2) / 70)
+    F = B.copy(); roughness = np.clip(D / 70 - .25, 0, 1); roughness *= roughness * (3 - 2 * roughness)
+    slope = np.hypot(*np.gradient(gaussian_filter(F, 30 / c), c)); ridge = 1 - 2 * np.abs(np.tanh(noise(F.shape, c, 60, 900, 2.1, rng) * .7)); fine = noise(F.shape, c, 2.2 * c, 220, 1.7, rng)
+    amp = T['rough'][0] + T['rough'][1] * np.clip(slope, 0, 1.6); F += roughness * amp * (ridge * .9 + fine * .5)
+    if T['strata']:                                                                                                                                                                       # camadas: degraus de pedra na encosta
+        st = 52.; warp = noise(F.shape, c, 200, 2500, 2.2, rng) * 9; q = (F + warp) / st; i = np.floor(q); f = q - i; f = np.where(f < .5, .5 * (2 * f) ** 3.2, 1 - .5 * (2 - 2 * f) ** 3.2); F += (i * st + f * st - warp - F) * T['strata'] * .85 * np.clip(slope * 2.2 - .3, 0, 1) * roughness
+    F = carve(F); start = F.copy(); say('encosta aberta')
+
+    # Erosão em unidades de célula
+    hold = np.clip((D - 15) / 45, 0, 1); hold = (hold * hold * (3 - 2 * hold)); edge = np.minimum.reduce([GX - west, -west - GX, north - GY, GY + north]); hold *= ease(edge / 160); h = F / c; r = 3; o = [(i, j) for i in range(-r, r + 1) for j in range(-r, r + 1) if i * i + j * j <= r * r]; W = np.array([r + .5 - math.hypot(i, j) for i, j in o]); W /= W.sum(); back = np.zeros_like(h); R = np.array(o)
+    n = int(nx * ny * T['drops']); erode(h, hold, n, 90, T['seed'], .06, .09, .34, .25, .012, 2.5, R, W, back); say('erosão', n, 'gotas')
+    tan = np.full(h.shape, math.tan(math.radians(T['talus']))); tan *= 1 + .16 * np.clip(noise(h.shape, c, 80, 900, 2, rng), -1, 1); slump(h, hold, tan, 26); erode(h, hold, n // 3, 70, T['seed'] + 1, .04, .06, .25, .3, .016, 2.5, R, W, back)
+    F = h * c; F = np.where(D < 15, start, F); far_at = tiles(LON(-far) - .05, LAT(-far) - .05, LON(far) + .05, LAT(far) + .05, 11); k = ease((edge - 20) / 260); F = far_at(LON(GX), LAT(GY)) * (1 - k) + F * k
+    say('mudou em média %.1f m, no máximo %.0f m' % (np.abs(F - start).mean(), np.abs(F - start).max()))
+    G = gaussian_filter(F, .8); G = fill(G, None, 1e-3); A = flow(G, np.argsort(-G, axis=None)) * c * c; water = np.clip((np.log10(A) - 3.6) / 3.2, 0, 1); dep = np.clip(gaussian_filter(back * c, 1.2) / 6 * .5 + .5, 0, 1); say('fluxo de água, bacia máxima %.1f km²' % (A.max() / 1e6))
+
+    # Fotos
+    bn = (LON(west), LAT(-north), LON(-west), LAT(north)); W1, H1 = round((nx - 1) * c / 9), round((ny - 1) * c / 9); rgb, nd, el, az = photo(tid, bn, W1, H1, 'perto', True); k = 1536 / max(W1, H1); big = (round(W1 * k), round(H1 * k))
+    a = develop(rgb, F, c, el, az, f'{OUT}/{tid}.jpg', big, T.get('gain', 2.6), 82); say('foto perto', rgb.shape, 'sol', round(el), 'verde médio %.2f' % nd.mean())
+    nf = 512; fc = 2 * far / (nf - 1); fx = -far + np.arange(nf) * fc; FX, FY = np.meshgrid(fx, -fx); FF = far_at(LON(FX), LAT(FY)); bf = (LON(-far - fc / 2), LAT(-far - fc / 2), LON(far + fc / 2), LAT(far + fc / 2)); rf, _, el, az = photo(tid, bf, 1024, 1024, 'longe'); develop(rf, FF, fc, el, az, f'{OUT}/{tid}-f.jpg', (1024, 1024), T.get('gain', 2.6), 80); say('foto longe')
+
+    # Arquivos
+    def pack(h, path, blue=None):
+        lo = math.floor(h.min()) - 1; sc = max((h.max() - lo + 1) / 65535, .125); v = np.round((h - lo) / sc).astype('u2'); b = np.zeros_like(v, 'u1') if blue is None else blue; Image.fromarray(np.stack([(v >> 8).astype('u1'), (v & 255).astype('u1'), b], -1)).save(path, optimize=True); return lo, sc
+    lo1, sc1 = pack(F, f'{OUT}/{tid}-h.png', np.clip(np.round(D * 4), 0, 255).astype('u1')); lo2, sc2 = pack(FF, f'{OUT}/{tid}-f.png')
+    veg = np.clip((zoom(nd, (ny / nd.shape[0], nx / nd.shape[1]), order=1) - .12) / .68, 0, 1); M = np.stack([veg, water, dep], -1); M = (M[::2, ::2] * 255).round().astype('u1'); Image.fromarray(M).save(f'{OUT}/{tid}-m.png', optimize=True)
+    q = slice(None, None, 4); b64 = lambda a, d: base64.b64encode(np.asarray(a).astype(d).tobytes()).decode(); route = np.stack([X[q] * 4 + 32768, -Y[q] * 4 + 32768, alt[q] * 10], 1).round()
+    open(f'{OUT}/{tid}.js', 'w').write('// Gerado por tools/build_tracks.py. Traçado: © colaboradores do OpenStreetMap (ODbL). Relevo: Terrain Tiles (AWS).\n'
+        f'(globalThis.TrackData ||= {{}}).{tid} = {{ step: 10, route: "{b64(route, "<u2")}", side: "{b64(np.round(side[q] * 100) + 128, "u1")}", turns: {json.dumps([round(i * 2.5) for i in flips])},\n'
+        f'  near: {{ cell: {c:g}, nx: {nx}, ny: {ny}, low: {lo1}, unit: {sc1:.6f} }}, far: {{ cell: {fc:.4f}, nx: {nf}, ny: {nf}, low: {lo2}, unit: {sc2:.6f} }}, photo: {list(big)} }};\n')
+    np.savez(os.path.join(CACHE, f'{tid}-out.npz'), F=F, D=D, water=water, dep=dep, veg=veg, X=X, Y=Y, alt=alt, side=side, west=west, north=north, c=c, apex=np.array(flips))
+    say({f: os.path.getsize(f'{OUT}/{f}') // 1024 for f in sorted(os.listdir(OUT)) if f.startswith(tid)})
+
+
+if __name__ == '__main__':
+    for tid in (TRACKS if len(sys.argv) < 2 or sys.argv[1] == 'todas' else [sys.argv[1]]): build(tid)
