@@ -28,20 +28,27 @@ também *Enable Studio Access to API Services* em um jogo de teste.
 
 ## Versão de navegador
 
-`web/` está à frente da versão do Roblox: é onde as ideias são testadas antes. Pistas em relevo de verdade,
-colisão entre rodas, muros, árvores, placas, carros e caminhões, carros que vêm até você e explodem, e visual facetado. O Roblox ainda
-usa o mapa, a física e as regras antigas; a adaptação vem depois que esta versão for aprovada.
+`web/` é outro jogo por enquanto: só a **Estrada da Morte** (Camino de la Muerte, Yungas, Bolívia), em seis
+trechos e 18 km, com saltos sobre buracos, desabamentos, ônibus, pedras e cascatas. O Roblox ainda tem o
+mapa, a física e os modos antigos; a adaptação vem depois que esta versão for aprovada.
+
+O traçado, as altitudes, o relevo em volta e a foto do mapa são reais. São do jogo: a pista mais larga
+(11 m), os buracos, os desabamentos, as posições de ônibus, pedras e cascatas e os nomes dos trechos.
 
 | Arquivo | O que tem |
 |---|---|
-| `settings.js` | velocidade, preços, metas e tipos de carro |
-| `terrain.js` | relevo, muros e traçado dos quatro lugares |
-| `physics.js` | suspensão, pneus, batidas e piloto dos robôs |
-| `models.js`, `scenery.js` | modelos, estádio, torcida, céu e luz |
-| `fx.js` | barro, marcas de pneu, poças, luz, desfoque e cor, em três níveis |
-| `game.js` | modos, carros, efeitos, câmera e telas |
+| `settings.js` | força do caminhão, gravidade e a lista de trechos com seus obstáculos |
+| `road-data.js`, `sat.jpg` | traçado, relevo e foto de satélite; gerados por `tools/build_road.py` |
+| `road.js` | a estrada em metros: distância, lado, altura, paredão, buracos |
+| `physics.js` | suspensão, pneus e batidas |
+| `truck.js`, `world.js` | caminhão, ônibus, placas, mata, cascatas, serra e clima |
+| `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; texturas de `tools/build_textures.py` |
+| `game.js` | direção, quedas, trânsito, câmera, sons e telas |
 
-Confira com `node tools/test_web.cjs <caminho do three.cjs>`. Para abrir, sirva a pasta `web/` por HTTP.
+Confira com `node tools/test_web.cjs <caminho do three.cjs> [trecho 0 a 5]`. Para abrir, sirva `web/` por HTTP.
+
+**Créditos dos dados, que precisam continuar visíveis no jogo:** estrada © colaboradores do OpenStreetMap
+(ODbL), via Overture Maps; relevo Terrain Tiles, no AWS Open Data; foto com dados Copernicus Sentinel modificados.
 
 ## Mudar o jogo
 

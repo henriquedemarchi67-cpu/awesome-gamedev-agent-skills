@@ -1,5 +1,5 @@
 // Física do caminhão: suspensão, pneus, controle no ar e contato com terreno e paredes.
-// O "lugar" (venue) responde height(x, z), normal(x, z) e wall(x, z) -> { d, x, z } (distância até a parede e para onde ela empurra).
+// O "lugar" (venue) responde height(x, z), normal(x, z) e wall(x, z, y) -> { d, x, z } (distância até a parede e para onde ela empurra).
 const Physics = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp;
   const SIZE = V(7, 3.4, 15), R = 3.2, HALF = 1.6, TRAVEL = 2.6, SAG = 1.2;
@@ -38,6 +38,7 @@ const Physics = (() => {
       const ox = mount.x + right.x * x - fwd.x * z, oy = mount.y + right.y * x - fwd.y * z, oz = mount.z + right.z * x - fwd.z * z;
       let t = sag + 1.4; // distância do eixo até o chão, por aproximação
       for (let n = 0; n < 4; n++) t += (oy - up.y * t - venue.height(ox - up.x * t, oz - up.z * t)) / Math.max(up.y, 0.5) * 0.9;
+      if (t - sag < -4) continue; // chão muito acima da roda é parede, não piso
       if (t - sag < out.length) Object.assign(out, { length: t - sag, x: ox - up.x * t, z: oz - up.z * t, hit: true });
     }
     return out;
@@ -107,7 +108,7 @@ const Physics = (() => {
     }
     // Rodas e para-choques contra a parede: encostam e escorregam, nunca atravessam.
     const touch = (arm, reach) => {
-      const w = venue.wall(b.p.x + arm.x, b.p.z + arm.z);
+      const w = venue.wall(b.p.x + arm.x, b.p.z + arm.z, b.p.y + arm.y);
       if (w.d > 6) return;
       const n = V(w.x, 0, w.z), deep = (typeof reach === 'function' ? reach(n) : reach) - w.d;
       if (deep <= 0) return;
@@ -115,7 +116,7 @@ const Physics = (() => {
       b.hit = Math.max(b.hit, collide(b, arm, n, inv, 0.15, 0.02));
       b.p.addScaledVector(n, deep);
     };
-    if (venue.wall(b.p.x, b.p.z).d < 18) {
+    if (venue.wall(b.p.x, b.p.z, b.p.y).d < 18) {
       HUBS.forEach((hub, i) => touch(world(V(hub.x, hub.y - b.lengths[i], hub.z)), n => R * Math.abs(n.dot(fwd)) + HALF * Math.abs(n.dot(right)) + 0.1));
       for (const h of HULL) touch(world(h), 0.1);
     }
@@ -180,19 +181,6 @@ const Physics = (() => {
     return closing;
   }
 
-  // Piloto automático: mira à frente e freia conforme a curva.
-  function bot(b, track, skill, side) {
-    const here = track.project(b.p.x, b.p.z).t, aim = track.pose(here + 24 + Math.max(b.speed, 0) * 0.32, side, 0).p;
-    const o = aim.sub(b.p).applyQuaternion(b.q.clone().conjugate()), angle = Math.atan2(o.x, -o.z);
-    let target = 150, bend = 0;
-    for (let gap = 0; gap <= 150; gap += 25) {
-      const n = track.at(here + gap), l = track.at(here + gap + 45), turn = Math.acos(clamp(n.dx * l.dx + n.dz * l.dz, -1, 1)) / 45;
-      bend = Math.max(bend, turn); target = Math.min(target, Math.sqrt(120 / Math.max(turn, 0.001) + 90 * gap));
-    }
-    target *= skill;
-    return { throttle: b.speed > target + 8 ? -0.6 : b.speed > target ? 0 : 1, steer: clamp(angle * 2.4, -1, 1), turbo: skill >= 0.95 && bend < 0.004 && b.speed > 50, locked: false };
-  }
-
-  return { HUBS, R, TRAVEL, BOX, body, step, bump, bot, flat, circle, boxes };
+  return { HUBS, R, TRAVEL, BOX, body, step, bump, flat, circle, boxes };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;
