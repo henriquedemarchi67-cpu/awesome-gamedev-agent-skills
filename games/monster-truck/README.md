@@ -28,28 +28,28 @@ também *Enable Studio Access to API Services* em um jogo de teste.
 
 ## Versão de navegador
 
-`web/` é outro jogo por enquanto: cinco pistas extremas, em vez do estádio. O Roblox ainda tem o mapa, a
+`web/` é outro jogo por enquanto: quatro pistas extremas, em vez do estádio. O Roblox ainda tem o mapa, a
 física e os modos antigos; a adaptação vem depois que esta versão for aprovada.
 
 | Pista | Inspirada em | Clima e perigos próprios |
 |---|---|---|
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
-| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, dunas gigantes de 26 a 50 m atravessando a pista, uma atrás da outra, com um voo em cada crista |
+| Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, um campo de dunas gigantes de 24 a 57 m com a crista cruzando a pista na diagonal |
 | Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, um trem que cruza a pista e um Yeti |
-| Túnel das Janelas (9 km) | Guoliang, China | noite, farol, túneis com janelas para o abismo |
 | Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
 
-Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Fácil, Normal, Difícil ou Extremo) e
+Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Normal, Difícil ou Extremo) e
 o trecho de saída. Os recordes são guardados por pista, dificuldade e trecho.
 
 Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a largura da pista, os buracos, as pontes,
-os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Em Guoliang, o trecho real de túnel é curto,
-e o resto segue a estrada da região. Os dois lagos congelados são inventados, sobre a estrada real.
+os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Os dois lagos congelados são inventados, sobre a estrada real.
+No deserto, as dunas são inventadas, e a estrada real teve as viradas suavizadas para cruzar o vento.
 
 Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo. Em todas as pistas, quem sai da
 estrada tem cinco segundos para voltar (`AWAY` em `game.js`); passou disso, conta uma queda e recomeça onde saiu. Quem cai
 no penhasco ou no buraco volta ao último checkpoint (`Road.checks`), marcado por duas linhas de luz verde. Na areia, as
-dunas gigantes saem de `ridges` em `tools/build_tracks.py`: altura menor, maior e campeã, rampa da subida e da descida. Elas entram no relevo e no leito da pista pela mesma conta.
+dunas gigantes saem da classe `Dunes` em `tools/build_tracks.py` (`ridges`: altura menor, maior e campeã, rampa da subida e da descida):
+um campo só, com o mesmo vento no mapa todo. A pista guarda de cada crista a altura e o ângulo, e `road.js` refaz a mesma conta.
 
 A imagem usa, em todas as pistas: ruído no chão, marca de pneu que afunda, brilho do molhado e do gelo, sombra de contato
 embaixo do caminhão, céu de fim de tarde, sol baixo (`sunUp` em `looks.js`), reflexo do cenário em poça, gelo e rio, luz
@@ -72,7 +72,7 @@ Freio de mão: C ou E no teclado, B ou X no controle, a alavanca na tela. No gel
 | `game.js` | direção, quedas, trânsito, câmera, sons e telas |
 
 Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 3>` (estrutura) e, com mais um número, o piloto
-automático num trecho. As pistas são `morte`, `dunas`, `neve`, `janelas` e `curvas`. Para abrir, sirva `web/` por HTTP.
+automático num trecho. As pistas são `morte`, `dunas`, `neve` e `curvas`. Para abrir, sirva `web/` por HTTP.
 
 **Texturas de foto (CC0, Poly Haven):** rock_face_03 (Dario Barresi e Rico Cilliers), mossy_rock (Rob Tuytel),
 rocky_trail (Amal Kumar), leafy_grass (Charlotte Baglioni), brown_mud_leaves_01, coast_sand_01 e snow_02.

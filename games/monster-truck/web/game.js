@@ -13,8 +13,8 @@
   try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* sem armazenamento */ }
   if (!save.road || typeof save.road.best !== 'object') save.road = { best: {}, last: 0 }; if (!['auto', 0, 1, 2].includes(save.quality)) save.quality = 'auto';
   if (!save.tracks || typeof save.tracks !== 'object' || Array.isArray(save.tracks)) save.tracks = { 'morte/normal': { ...save.road.best } }; // recordes da versão de uma estrada só
-  const pick = { track: 'morte', diff: 0, size: 3, start: save.pick ? 0 : save.road.last || 0, ...save.pick }; if (save.pick && !save.pick.easy) pick.diff = pick.diff > 0 ? pick.diff + 1 : 0; pick.easy = 1;
-  // O Fácil entrou depois, no começo da lista; a pista guardada pode ter saído do jogo
+  const pick = { track: 'morte', diff: 0, size: 3, start: save.pick ? 0 : save.road.last || 0, ...save.pick }; if (pick.easy) pick.diff = Math.max(pick.diff - 1, 0); delete pick.easy;
+  // O Fácil existiu por um tempo, no começo da lista (marca easy); a pista guardada também pode ter saído do jogo
   if (!TRACKS.includes(pick.track)) pick.track = 'morte'; for (const k in save.tracks) { const t = save.tracks[k]; if (!t || typeof t !== 'object') delete save.tracks[k]; else for (const i in t) if (!(t[i]?.time > 0)) delete t[i]; } pick.diff = clamp(pick.diff | 0, 0, cfg.levels.length - 1); pick.size = clamp(pick.size | 0, 0, 3); pick.start = clamp(pick.start | 0, 0, cfg.tracks[pick.track].stages.length - 1);
   const best = (t = pick.track, d = pick.diff) => save.tracks[`${t}/${cfg.levels[d].id}`] || {};
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* segue sem salvar */ } };
@@ -84,7 +84,7 @@
 
   // ---------------------------------------------------------------- poeira, lama e respingos: cartões macios; pedrinhas: pedaços sólidos
   const DUST = 420, dust = (() => { const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); const at = { where: 4, tint: 4 }, a = {}; for (const k in at) { a[k] = new THREE.InstancedBufferAttribute(new Float32Array(DUST * at[k]), at[k]); a[k].setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a[k]); } const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: Fx.tex.puff }, lit: { value: new THREE.Color() } }, vertexShader: 'attribute vec4 where, tint; varying vec2 vUv; varying vec4 c; void main(){ float a = where.x * 3. + where.z; vec2 p = position.xy; p = vec2(p.x * cos(a) - p.y * sin(a), p.x * sin(a) + p.y * cos(a)); vUv = uv; c = tint; vec4 q = viewMatrix * vec4(where.xyz, 1.); q.xy += p * where.w; gl_Position = projectionMatrix * q; }', fragmentShader: 'uniform sampler2D t; uniform vec3 lit; varying vec2 vUv; varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb * lit, texture2D(t, vUv).a * c.a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); m.frustumCulled = false; m.renderOrder = 3; scene.add(m); return { m, a, list: Array.from({ length: DUST }, () => ({ life: 0, max: 1, p: V(), v: V(), size: 1, c: new THREE.Color(), k: 1, fall: 0 })), next: 0 }; })();
-  const pales = {}, pale = c => pales[c] ||= `#${new THREE.Color(c).lerp(new THREE.Color('#fff6e6'), 0.5).getHexString()}`;
+  const pales = {}, pale = c => look.splash ? c : pales[c] ||= `#${new THREE.Color(c).lerp(new THREE.Color('#fff6e6'), 0.5).getHexString()}`; // a neve já é branca
   function puff(p, v, size, life, color, k = 0.5, fall = 0) { const o = dust.list[dust.next++ % DUST]; o.p.copy(p); o.v.copy(v); o.size = size; o.life = o.max = life; o.c.set(color); o.k = k; o.fall = fall; }
   const CHIPS = 90, chip = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.5), new THREE.MeshStandardMaterial({ color: '#8d8069', roughness: 1 }), CHIPS), chipList = Array.from({ length: CHIPS }, () => ({ life: 0, p: V(), v: V(), r: 0 })); chip.frustumCulled = false; chip.castShadow = true; scene.add(chip); let chipNext = 0;
   function chips(p, n, v = V(), low = 0) { for (let i = 0; i < n; i++) { const o = chipList[chipNext++ % CHIPS]; o.p.copy(p); o.p.y += low; o.v.set(rand(-16, 16), rand(8, 30), rand(-16, 16)).addScaledVector(v, 0.4); o.life = rand(1, 2.2); o.r = rand(0.3, 1.2); } }
@@ -92,7 +92,7 @@
   const chipColor = () => chip.material.color.set(look.chip || '#8d8069');
   function particles(dt) {
     const { where, tint } = dust.a; dust.list.forEach((o, i) => { o.life = Math.max(0, o.life - dt); if (!o.life) { where.array[i * 4 + 3] = 0; return; } o.v.y -= o.fall * dt; o.v.multiplyScalar(1 - Math.min(dt * (o.fall ? 0.3 : 1.6), 0.9)); o.p.addScaledVector(o.v, dt); const k = o.life / o.max; where.setXYZW(i, o.p.x, o.p.y, o.p.z, o.size * (o.fall ? 1 : 1.7 - k)); tint.setXYZW(i, o.c.r, o.c.g, o.c.b, o.k * Math.min(k * 1.6, 1) * Math.min((1 - k) * 18, 1)); }); where.needsUpdate = tint.needsUpdate = true;
-    dust.m.material.uniforms.lit.value.copy(World.now.sun).multiplyScalar(0.11 * World.now.pow + 0.36);
+    dust.m.material.uniforms.lit.value.copy(World.now.sun).multiplyScalar(0.11 * World.now.pow + 0.36); if (look.splash) { const c = dust.m.material.uniforms.lit.value, l = Math.max(c.r, c.g, c.b); c.setRGB(l * 0.95, l * 0.98, l); } // na neve a luz quente deixaria o pó bege
     chip.visible = chipList.some(o => o.life > 0); if (chip.visible) chipList.forEach((o, i) => { if (o.life > 0) { o.life -= dt; o.v.y -= 90 * dt; o.p.addScaledVector(o.v, dt); const h = physics.height(o.p.x, o.p.z) + 0.2; if (o.p.y < h) { o.p.y = h; o.v.y = Math.abs(o.v.y) * 0.35; o.v.x *= 0.7; o.v.z *= 0.7; } } const r = o.life > 0 ? o.r * Math.min(o.life * 3, 1) : 0; chip.setMatrixAt(i, tM.compose(o.p, tQ.setFromEuler(new THREE.Euler(o.p.x, o.p.y, o.p.z)), tS.setScalar(r))); }); chip.instanceMatrix.needsUpdate = true;
   }
 
@@ -206,8 +206,8 @@
     const b = me.b, v = b.v.length(), n = World.now, wet = clamp(n.wet * 1.5, 0, 1); along += Math.abs(b.speed) * DT; const falling = waterfalls.some(f => Math.abs(f.s - here.s) < 7 * M); mud = clamp(mud + (v > 20 && b.grounded ? DT * 0.018 * (0.4 + wet) : 0) - (falling ? DT * 0.5 : 0), 0.1, 1);
     PRINT.forEach((h, i) => {
       const p = h.clone().setY(P.HUBS[i].y - b.lengths[i] - P.R).applyQuaternion(b.q).add(b.p), on = b.grounded && p.y < physics.height(p.x, p.z) + 0.7, q = locate(p.x, p.z), s = q.s, u = q.u, old = prints.get(i); if (on && old) Fx.tracks.stamp(old[0], old[1], s, u, 1.55, along); if (on) prints.set(i, [s, u]); else prints.delete(i);
-      if (on && v > 9 && Math.random() < 0.06 + v * 0.0046 + Math.abs(b.slide || 0) * 0.5) puff(p, V(rand(-4, 4), rand(4, 11), rand(-4, 4)).addScaledVector(b.v, 0.62), rand(6, 12) * (1 - wet * 0.4), rand(0.9, 1.9), pale(wet > 0.5 ? '#9a8d78' : look.dust || '#b39a74'), 0.6 * (1 - wet * 0.55)); // mais clara que o chão, para aparecer
-      if (on && (wet > 0.35 || falling) && v > 16 && Math.random() < v * 0.003) puff(p, V(rand(-9, 9), rand(10, 24), rand(-9, 9)).addScaledVector(b.v, 0.35), rand(0.8, 2), 0.7, falling ? '#dfe7e8' : '#5d4c38', 0.8, 60);
+      if (on && v > 9 && Math.random() < 0.06 + v * 0.0046 + Math.abs(b.slide || 0) * 0.5) puff(p, V(rand(-4, 4), rand(4, 11), rand(-4, 4)).addScaledVector(b.v, 0.62), rand(6, 12) * (1 - wet * 0.4), rand(0.9, 1.9), pale(wet > 0.5 ? look.splash || '#9a8d78' : look.dust || '#b39a74'), 0.6 * (1 - wet * 0.55)); // mais clara que o chão, para aparecer
+      if (on && (wet > 0.35 || falling) && v > 16 && Math.random() < v * 0.003) puff(p, V(rand(-9, 9), rand(10, 24), rand(-9, 9)).addScaledVector(b.v, 0.35), rand(0.8, 2), 0.7, falling ? '#dfe7e8' : look.splash || '#5d4c38', 0.8, 60);
       if (on && v > 20 && Math.random() < 0.02) chips(p, 1, b.v); if (on && Math.abs(u) > half(s, u < 0 ? -1 : 1) - 1.5 && Math.random() < 0.3) { chips(p, 2, V(0, 0, 0)); }
     });
   }

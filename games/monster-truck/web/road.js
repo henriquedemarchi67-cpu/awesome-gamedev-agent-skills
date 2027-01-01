@@ -19,8 +19,11 @@ const makeRoad = (id, diff = 0) => {
     X[i] = (v(0) - 32768) / 4 * M; Z[i] = (v(1) - 32768) / 4 * M; Y[i] = (v(2) / 10 - BASE) * M; SIDE[i] = clamp((lerp(rawSide[k], rawSide[k + 1], t) - 128) / 100, -1, 1);
   }
   // Dunas gigantes que cruzam a pista: a mesma conta de tools/build_tracks.py, para a crista ficar viva
-  const ridges = (D.ridges || []).map(([s, h, l, l2]) => ({ s: s * M, h: h * M, l: l * M, l2: l2 * M }));
-  for (const o of ridges) for (let i = Math.max(Math.ceil((o.s - o.l) / DS), 0); i <= (o.s + o.l2) / DS && i < N; i++) { const d = (i * DS - o.s) / (i * DS < o.s ? o.l : o.l2); Y[i] += o.h * Math.max(1 - Math.abs(d), 0) ** 1.3; }
+  const ridges = (D.ridges || []).map(([s, h, l, l2, k, c]) => ({ s: s * M, h: h * M, l: l * M, l2: l2 * M, k, c: c / M }));
+  const RB = 40 * M, rows = []; for (const o of ridges) for (let i = Math.max(Math.floor((o.s - o.l) / RB) - 1, 0); i <= (o.s + o.l2) / RB + 1; i++) (rows[i] ||= []).push(o);
+  function ridge(s, u) { const l = rows[Math.floor(s / RB)]; let y = 0; if (l) for (const o of l) { const x = s - o.s - (o.k + o.c * u) * u, d = (Math.sqrt(x * x + 4 * M * M) - 2 * M) / (x < 0 ? o.l : o.l2); if (d < 1) y = Math.max(y, o.h * (1 - d) ** 1.35); } return y; }
+  const skew = (s, u) => ridges.length ? ridge(s, u) - ridge(s, 0) : 0; // a crista cruza a pista torta: quanto a duna sobe ou desce para o lado
+  if (ridges.length) for (let i = 0; i < N; i++) Y[i] += ridge(i * DS, 0);
   for (let i = 0; i < N; i++) { const a = Math.max(i - 1, 0), b = Math.min(i + 1, N - 1), x = X[b] - X[a], z = Z[b] - Z[a], l = Math.hypot(x, z); TXs[i] = x / l; TZs[i] = z / l; }
   for (let i = 0; i < N; i++) { const a = Math.max(i - 3, 0), b = Math.min(i + 3, N - 1); BEND[i] = (TXs[a] * TZs[b] - TZs[a] * TXs[b]) / ((b - a) * DS); } // positivo = curva para a direita
   const LENGTH = (N - 1) * DS;
@@ -53,8 +56,8 @@ const makeRoad = (id, diff = 0) => {
     for (let i = 0; i < N; i++) { let e = FLANK; for (let t = 7 * M; t <= FLANK; t += 1.5 * M) { point(i * DS, sg * t, p); const j = closest(p.x, p.z), far = Math.abs(j - i); if (far * DS > 14 * M + t * 0.5 && (X[j] - p.x) ** 2 + (Z[j] - p.z) ** 2 < (t - 0.4 * M) ** 2) { e = t - 0.75 * M; break; } } a[i] = e; }
     const b = F64(); for (let i = 0; i < N; i++) { let m = FLANK; for (let j = -3; j <= 3; j++) m = Math.min(m, a[clamp(i + j, 0, N - 1)]); b[i] = m; }
     for (let i = 0; i < N; i++) { let t = 0; for (let j = -3; j <= 3; j++) t += b[clamp(i + j, 0, N - 1)]; ext[k][i] = t / 7; }
-    for (let i = 0; i < N; i++) { point(i * DS, sg * ext[k][i], p); r[i] = natural(p.x, p.z) - Y[i]; }
-    for (let i = 0; i < N; i++) { let t = 0; const J = ridges.length ? 0 : 4; for (let j = -J; j <= J; j++) t += r[clamp(i + j, 0, N - 1)]; rise[k][i] = t / (2 * J + 1); }
+    for (let i = 0; i < N; i++) { point(i * DS, sg * ext[k][i], p); r[i] = natural(p.x, p.z) - Y[i] - skew(i * DS, sg * ext[k][i]); }
+    for (let i = 0; i < N; i++) { let t = 0; for (let j = -4; j <= 4; j++) t += r[clamp(i + j, 0, N - 1)]; rise[k][i] = t / 9; }
   }
   // Quanto cada ponto é campo aberto: nem paredão nem precipício dos dois lados
   const PLAIN = F64(); { const soft = (r, i) => 1 - ease((r[i] / M - 2.5) / 4) - ease((-r[i] / M - 1.5) / 4); for (let i = 0; i < N; i++) PLAIN[i] = OPEN ? 1 : ease((Math.min(soft(rise[0], i), soft(rise[1], i)) - 0.35) / 0.5); }
@@ -140,16 +143,16 @@ const makeRoad = (id, diff = 0) => {
   // Altura da encosta fora da estrada, o = distância depois da beira; serve à física e às plantas
   function flank(s, sg, o) {
     const y = level(s), w = half(s, sg), e = Math.max(extent(s, sg) - w, M), r = climb(s, sg), t = clamp(o / e, 0, 1), base = y - sg * w * tilt(s), kw = wallness(s, sg), kd = dropness(s, sg);
-    const soft = base + (OPEN ? r * t * lerp(t, 1, t) + (mix(Y, s) - base) * ease(t * 1.15) + swell(s, sg, o) * ease(t * 4) * ease((1 - t) * 4) : r * t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
+    const soft = base + skew(s, sg * (w + Math.min(o, e))) + (OPEN ? r * t * lerp(t, 1, t) + (mix(Y, s) - base) * ease(t * 1.15) + swell(s, sg, o) * ease(t * 4) * ease((1 - t) * 4) : r * t), up = (() => { const c = crest(s, sg), q = Math.min(c * 0.15 + 1.5 * M, e * 0.7); return o < q ? base + c * ease(o / q) : lerp(base + c, base + r, clamp((o - q) / (e - q), 0, 1)); })(), down = base + Math.max(r, -45 * M) * (1 - (1 - t) ** 2.6) + Math.min(r + 45 * M, 0) * t * t;
     return lerp(lerp(soft, up, kw), down, kd);
   }
   // Perfil de lado a lado usado pela física e pela malha
   function profile(s, u) {
-    const y = level(s), sg = u < 0 ? -1 : 1, w = half(s, sg), a = Math.abs(u), g = gapAt(s), b = bridgeAt(s); let h = y - u * tilt(s);
+    const y = level(s), sg = u < 0 ? -1 : 1, w = half(s, sg), a = Math.abs(u), g = gapAt(s), b = bridgeAt(s); let h = y - u * tilt(s) + (a <= w ? skew(s, u) : 0);
     if (a > w) {
-      const o = a - w, kw = wallness(s, sg), kd = dropness(s, sg), edge = y - sg * w * tilt(s);
+      const o = a - w, kw = wallness(s, sg), kd = dropness(s, sg), edge = y - sg * w * tilt(s) + skew(s, sg * w);
       const verge = edge + (o < VERGE ? 0.5 * Math.sin(o / VERGE * Math.PI) - o * 0.12 : -0.13 * VERGE - (o - VERGE) * 2.6), berm = edge + Math.min(o * 0.2, 2); // dentro do paredão não há chão em cima: quem entra ali saiu da estrada
-      h = kd > 0.5 ? (climb(s, sg) > -45 * M ? Math.max(verge, flank(s, sg, o)) : verge) : kw > 0.5 ? berm : lerp(edge, flank(s, sg, o), ease(o / (2 * M)));
+      h = ridges.length ? flank(s, sg, o) : kd > 0.5 ? (climb(s, sg) > -45 * M ? Math.max(verge, flank(s, sg, o)) : verge) : kw > 0.5 ? berm : lerp(edge, flank(s, sg, o), ease(o / (2 * M)));
     }
     if (g) h = Math.min(h, y - Math.min(Math.min(s - g.a, g.b - s) * 11, 95) - (W - u * sd(s)) * 0.9);
     if (b && a > reach(b)) h = Math.min(h, y - Math.min(Math.min(s - b.a, b.b - s) * 6, 60));

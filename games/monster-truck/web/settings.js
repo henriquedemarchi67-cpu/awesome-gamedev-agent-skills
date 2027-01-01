@@ -5,8 +5,7 @@ const Settings = {
   halfWidth: 10.4,   // metade da largura da estrada, do meio até a beira; o caminhão tem 13,2 de largura
   truck: { speed: 112, accel: 66, grip: 1.6 },
   levels: [ // width: largura da pista; free: folga mínima ao lado do entulho, em metros; gap: buracos; more: perigos; time: medalha
-    { id: 'facil', name: 'Fácil', free: 1.5, width: 1.36, gap: 0.68, more: 0.45, time: 1.3, about: 'Pista larga, buracos curtos e poucos perigos' },
-    { id: 'normal', name: 'Normal', free: 0.9, width: 1, gap: 1, more: 1, time: 1, about: 'A estrada de verdade, com buracos' },
+    { id: 'normal', name: 'Normal', free: 0.9, width: 1, gap: 1, more: 1, time: 1, about: 'Do tamanho da estrada de verdade' },
     { id: 'dificil', name: 'Difícil', free: 0.75, width: 0.92, gap: 1.14, more: 1.4, time: 0.95, about: 'Mais estreita, com mais perigos' },
     { id: 'extremo', name: 'Extremo', free: 0.6, width: 0.84, gap: 1.27, more: 1.9, time: 0.9, about: 'Quase da largura do caminhão' },
   ],
@@ -26,7 +25,7 @@ const Settings = {
       ],
     },
     dunas: {
-      name: 'Mar de Areia', place: 'Deserto dos Emirados Árabes', about: 'Dunas gigantes, uma atrás da outra, e um voo em cada crista', traffic: 'jeep', bay: 30, width: 2.1, goal: 'Você atravessou o deserto',
+      name: 'Mar de Areia', place: 'Deserto dos Emirados Árabes', about: 'Um mar de dunas gigantes, e um voo em cada crista', traffic: 'jeep', bay: 30, width: 2.1, goal: 'Você atravessou o deserto',
       open: true, slip: 0.2, swell: 0.35,
       stages: [
         { name: 'Primeiras dunas', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, gold: 84 },
@@ -44,16 +43,6 @@ const Settings = {
         { name: 'Neve fofa', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 3, ice: 3, gold: 84 },
         { name: 'Gelo quebrado', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 2, ice: 11, gold: 82 },
         { name: 'Último lago', gaps: [], falls: 0, slides: 0, rocks: 0, buses: 0, humps: 0, ice: 4, gold: 84 },
-      ],
-    },
-    janelas: {
-      name: 'Túnel das Janelas', place: 'Montanhas Taihang, China', about: 'Noite, farol aceso e janelas para o vazio', traffic: 'van', bay: 25.5, width: 0.98, goal: 'Você saiu da montanha', night: true,
-      cover: { kind: 'tunnel', part: 0.5, len: [130, 300], roof: 6.6 },
-      stages: [
-        { name: 'Primeira janela', gaps: [10], falls: 0, slides: 1, rocks: 1, buses: 1, gold: 84 },
-        { name: 'Galeria', gaps: [12, 13], falls: 0, slides: 1, rocks: 1, buses: 1, gold: 84 },
-        { name: 'Paredão vermelho', gaps: [13, 15], falls: 0, slides: 2, rocks: 2, buses: 1, gold: 86 },
-        { name: 'Por fora', gaps: [14, 18, 21], falls: 0, slides: 1, rocks: 2, buses: 1, gold: 88 },
       ],
     },
     curvas: {
