@@ -123,7 +123,7 @@
   // ---------------------------------------------------------------- sons, todos sintetizados
   const { burst, tone, voice } = Sound, wake = () => { Sound.mute(save.mute); Sound.wake(); };
   const horn = v => { if (!Sound.play('buzina', 0.6 * v)) for (const f of [311, 392, 466]) tone(f, 0.7, 0, 'sawtooth', 0.07 * v); }, rumble = t => burst(220, t, 0.9); let shake = 0;
-  const trainHorn = v => voice([277, 330, 392, 466, 554], 1.7, 0.085 * v, { attack: 0.12 }), roar = v => { voice([78, 79.6, 117, 156], 1.9, 0.34 * v, { low: 720, fall: 0.55, growl: 27, hiss: 0.9 }); shake = Math.max(shake, 0.3 * v); };
+  const trainHorn = v => voice([277, 330, 392, 466, 554], 1.7, 0.085 * v, { attack: 0.12 }), roar = v => { if (Sound.play('rugido', 1.1 * v, 0.78)) Sound.play('rugido', 0.6 * v, 0.55, { low: 900 }); else voice([78, 79.6, 117, 156], 1.9, 0.34 * v, { low: 720, fall: 0.55, growl: 27, hiss: 0.9 }); shake = Math.max(shake, 0.3 * v); };
   function bang(hard, soft, kind = soft ? 'chao' : 'metal') { rumble2(clamp(hard / 45, 0.2, 1), 220); shake = Math.max(shake, clamp(hard / 60, 0, 1.2)); Sound.hit(kind, hard / 46); }
 
   // ---------------------------------------------------------------- controles

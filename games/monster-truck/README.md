@@ -84,7 +84,7 @@ Freio de mão: C ou E no teclado, bolinha, quadrado, L1 ou R1 no controle (B, X,
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
 | `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), o gelo, a neve, a areia e a pedra em camadas de imagens do ForgeGUI (`tools/build_forge.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
 | `garage.js` | moedas, preços, peças e manobras que pagam |
-| `sound.js` | motor com marchas, chão de cada pista, batidas e buzinas, tudo fabricado no código |
+| `sound.js`, `sounds.js` | motor com marchas, chão de cada pista, batidas e buzinas; gravações livres misturadas com som fabricado no código |
 | `img/` | fotos do próprio jogo para o menu de pistas |
 | `game.js` | direção, quedas, trânsito, câmera, garagem, dicas da primeira corrida e telas |
 

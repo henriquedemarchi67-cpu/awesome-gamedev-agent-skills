@@ -1,3 +1,11 @@
+Sons (sounds.js)
+- motor: "WWS John Deere Tractor" (trator John Deere 5820), Work With Sounds / Werstas, gravado por Sami Laaksonen.
+  CC BY 4.0, https://creativecommons.org/licenses/by/4.0
+  https://commons.wikimedia.org/wiki/File:WWS_JohnDeereTractor.ogg
+  Alterado: recortado, emendado para repetir e misturado com um motor fabricado no código.
+- chapa1, chapa2, baque, moeda e chao (passos na neve picados e embaralhados): Kenney, kenney.nl, CC0 1.0.
+- batida1, batida2, rugido e buzina: autores do OpenGameArt, CC0 1.0, pelo pacote game-sound-effects 0.2.6.
+
 leaves.webp: plantas geradas com EZ-Tree 1.1.0 (https://github.com/dgreenheck/ez-tree), com as folhas e cascas do pacote.
 As fotos de chão e pedra são do Poly Haven (https://polyhaven.com), domínio público (CC0 1.0).
 ice, snow, dune e strata: imagens geradas com IA no ForgeGUI.

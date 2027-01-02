@@ -89,7 +89,7 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}i
   <div class="list"><label for="quality">Gráficos<select id="quality"><option value="auto">Automático</option><option value="2">Alto</option><option value="1">Médio</option><option value="0">Leve</option></select></label><div id="sliders"></div><div class="row"><button id="copy" class="ghost">Copiar ajustes</button><button id="reset" class="ghost">Padrão</button></div></div></div></div>
 <div id="map" class="sheet" role="dialog" aria-label="Escolher pista" hidden><div id="chart"><canvas></canvas><div id="pins"></div></div><div id="side"><div class="head"><h2>Pista</h2><button id="closeMap" class="ghost">Voltar</button></div><div id="tracks"></div><p id="about"></p>
   <h3>Tamanho</h3><div id="size" class="seg"></div><h3>Dificuldade</h3><div id="diff" class="seg"></div><h3>Adversários</h3><div id="foes" class="seg"></div><p id="from"></p><p id="long"></p><button id="go">Correr</button>
-  <p class="credit">Toque num número do mapa para sair de outro trecho. Estradas: © colaboradores do OpenStreetMap, via Overture Maps. Foto: contém dados Copernicus Sentinel modificados. Relevo: Terrain Tiles, AWS Open Data. Texturas do chão: Poly Haven; areia, gelo, neve e pedra em camadas geradas com IA no ForgeGUI. Plantas: EZ-Tree, Daniel Greenheck. Os buracos, pontes, tetos e desabamentos são do jogo.</p></div></div>
+  <p class="credit">Toque num número do mapa para sair de outro trecho. Estradas: © colaboradores do OpenStreetMap, via Overture Maps. Foto: contém dados Copernicus Sentinel modificados. Relevo: Terrain Tiles, AWS Open Data. Texturas do chão: Poly Haven; areia, gelo, neve e pedra em camadas geradas com IA no ForgeGUI. Plantas: EZ-Tree, Daniel Greenheck. Motor: gravação de Work With Sounds / Werstas, CC BY 4.0, editada; outros sons: Kenney e OpenGameArt, CC0. Os buracos, pontes, tetos e desabamentos são do jogo.</p></div></div>
 <div id="result" class="sheet" role="dialog" aria-label="Resultado" hidden><div><h2></h2><div id="stars"></div><p></p><ol id="podium"></ol><div id="prize"></div><div class="row"><button id="again">Correr de novo</button><button id="toGarage" class="ghost">Garagem</button><button id="toMap" class="ghost">Escolher pista</button></div></div></div>
 <div id="garage" class="sheet" role="dialog" aria-label="Garagem" hidden><div id="spin"><div class="head"><h2>Garagem</h2><span class="purse" role="img"></span></div></div><div id="shop"><div class="row"><div id="tabs" class="seg"></div><button id="closeGarage">Voltar</button></div><div id="goods"></div><button id="buy" hidden></button></div></div>
 <div id="load" class="sheet" hidden><div><p id="loadText" role="status"></p><div class="bar"><i id="loadBar"></i></div></div></div>
@@ -106,6 +106,7 @@ label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center}i
 <script src="wild.js"></script>
 <script src="rivals.js"></script>
 <script src="garage.js"></script>
+<script src="sounds.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
 </body></html>
