@@ -22,8 +22,16 @@ Abra `web/index.html` por um servidor (`python3 -m http.server -d games/ski/web`
 Triplo mortal: pegue velocidade acelerando, segure o salto até a ponta de uma rampa grande, solte e segure S.
 Solte o comando na última meia volta e o esquiador abre o corpo para pousar.
 
-Passar pelo pórtico de uma pista começa a contar o tempo; o melhor de cada uma fica guardado no navegador.
 Chegar devagar na estação de baixo de um teleférico leva ao topo.
+
+## Desafios
+
+São 29: a descida de cada uma das 13 pistas e mais 16 de slalom, argolas, salto longo e manobras. Entre passando pelo
+farol de luz na neve (ou pelo pórtico, nas descidas) ou escolha no mapa. Portão ou argola perdida custa 3 s, e voltar
+no tempo recomeça o desafio.
+
+Bronze, prata e ouro valem 1, 2 e 3 passes de esqui, e há 14 passes escondidos fora das pistas. Os passes abrem os
+teleféricos: Vila 0, Cume 4, Parque 14, Lobo 24. O modo Zen abre tudo e tira desafios e pontos da tela.
 
 ## Arquivos
 
@@ -32,6 +40,8 @@ Chegar devagar na estação de baixo de um teleférico leva ao topo.
 | `tools/build_mountain.py` | gera `web/maps/alva.js`: relevo com erosão, pistas que procuram a própria descida, teleféricos, mata, parque de saltos |
 | `tools/rig_skier.py` | gera `web/models/skier.js` a partir do personagem em GLB: separa esquis e bastões, põe 16 ossos e faz três níveis de detalhe |
 | `tools/build_tracks.cjs` | gera `web/maps/alva-tracks.js`: bots descem a montanha e o rastro deles fica na neve |
+| `tools/build_challenges.cjs` | gera `web/maps/alva-challenges.js`: traçados, alvos tirados de um piloto que disputa cada desafio, passes escondidos |
+| `web/challenges.js` | regras e medalhas dos desafios; bandeiras, argolas, faróis e passes na neve |
 | `web/world.js` | alturas, pistas, rampas, obstáculos e sombra do sol; não desenha |
 | `web/physics.js` | o esquiador: borda, freio, patinada, salto, impulso de giro, pouso, corrimão e queda. Vale para o jogador e para os bots |
 | `web/skier.js` | o corpo: ossos, pernas que buscam a neve, bastões, queda solta e levantada |
@@ -50,6 +60,7 @@ Outra montanha: mude `SEED`, `RIDGES`, `RUNS` e `LIFTS` em `build_mountain.py` e
 node tools/test_ski.cjs  caminho/three.min.js      # todas as pistas, saltos e corrimãos, sem navegador
 node tools/test_bots.cjs caminho/three.min.js      # 8 bots em cada pista: chegam, quase não caem, fazem manobra
 node tools/test_game.cjs caminho/three.min.js      # joga no navegador: teclas, toque, tempos, teleféricos, telas
+node tools/test_trials.cjs caminho/three.min.js    # cadeados, os 16 desafios até a medalha, recomeço, passes, modo Zen
 node tools/shot.cjs      caminho/three.min.js pasta roteiro.json   # fotos
 ```
 

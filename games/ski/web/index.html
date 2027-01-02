@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Alva</title>
-<meta name="claude:search" content="Alva is a clean open-world 3D skiing game in Portuguese, played in the browser. Ski freely down one large snowy mountain with thirteen named runs, forests, cliffs, a snow park with jumps, rails and boxes, and four rideable chairlifts. Ski tracks stay carved in the snow. Speed up, do flips up to triples, spins and grabs, share the slopes with computer skiers, rewind mistakes, open the piste map and beat your own time on each run. Works with keyboard, touch or gamepad. Also: ski game, snow sports game, freeride, mountain adventure.">
+<meta name="claude:search" content="Alva is a clean open-world 3D skiing game in Portuguese, played in the browser. Ski freely down one large snowy mountain with thirteen named runs, forests, cliffs, a snow park with jumps, rails and boxes, and four rideable chairlifts. Ski tracks stay carved in the snow. Speed up, do flips up to triples, spins and grabs, share the slopes with computer skiers, rewind mistakes, open the piste map and win bronze, silver and gold medals in 29 challenges: downhill runs, slalom, rings, long jump and tricks. Medals and hidden passes unlock the lifts; Zen mode opens everything. Works with keyboard, touch or gamepad. Also: ski game, snow sports game, freeride, mountain adventure.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -21,11 +21,14 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #title h1{margin:0;color:#fff;font-weight:500;font-size:clamp(84px,17vmin,168px);line-height:.8;letter-spacing:-.03em;text-shadow:0 2px 30px #22304f55}
 #title p{margin:0;color:#fff;font-size:18px;text-shadow:0 1px 8px #22304f99}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .sw{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:4px solid #ffffffb0;background:var(--c)}.sw[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--ink)}
-#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 6px #22304fa0}#hud button{pointer-events:auto}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 3px #22304fd0,0 0 12px #22304f90}#hud button{pointer-events:auto}
 #left{position:absolute;left:calc(var(--l) + 8px);top:calc(var(--t) + 8px);display:flex;align-items:center;gap:2px}#right{position:absolute;right:calc(var(--r) + 8px);top:calc(var(--t) + 8px);display:flex}
 #score{font-size:18px;font-weight:600;opacity:.85;font-variant-numeric:tabular-nums}
-#run{position:absolute;left:0;right:0;top:calc(var(--t) + 18px);text-align:center;font-size:19px;font-weight:600;transition:opacity .5s;padding:0 120px;font-variant-numeric:tabular-nums}#run i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;border:2px solid #fff;background:var(--c)}
-#pop{position:absolute;left:62%;top:44%;font-weight:600;font-size:17px;line-height:1.15;opacity:0;transition:opacity .35s}#pop b{display:block;font-size:30px;color:#fff3b8;font-variant-numeric:tabular-nums}#pop.bad b{color:#ffd0c2}
+#stat{position:absolute;left:0;right:0;top:calc(var(--t) + 14px);display:flex;justify-content:center;gap:26px;text-align:center;opacity:0;transition:opacity .4s;font-variant-numeric:tabular-nums}#stat div{min-width:64px}#stat span{display:block;font-size:14px;line-height:1.15;opacity:.9}#stat b{display:block;font-size:20px;line-height:1.15;font-weight:600}
+#brief{position:absolute;left:0;right:0;bottom:calc(var(--b) + 12%);margin:auto;width:max-content;max-width:86vw;padding:12px 26px 13px;border-radius:14px;background:#22304fc9;text-align:center;opacity:0;transition:opacity .35s;text-shadow:none}#brief b{display:block;font-size:25px;line-height:1.1;font-weight:600}#brief span,#brief i{display:block;font-style:normal;font-size:16px}#brief i{color:#ffe2b0}
+@media(orientation:portrait){.touch #brief{bottom:calc(var(--b) + 15% + 106px)}}
+@media(max-width:620px){#stat{top:calc(var(--t) + 60px);gap:18px}}
+#pop{position:absolute;left:62%;top:44%;font-weight:600;font-size:17px;line-height:1.15;opacity:0;transition:opacity .35s}#pop b{display:block;font-size:30px;color:#fff3b8;font-variant-numeric:tabular-nums}#pop.bad b,#pop.bad{color:#ffd0c2}#pop.good{color:#b9f5c8;font-size:22px}
 #note{position:absolute;left:0;right:0;bottom:calc(var(--b) + 15%);text-align:center;font-size:18px;font-weight:600;opacity:0;transition:opacity .4s;padding:0 24px}
 .pole{position:absolute;bottom:calc(var(--b) + 15%);width:46px;height:92px;opacity:.5;transition:opacity .2s;display:none}.pole.hold{opacity:.95}#pl{left:calc(var(--l) + 9%)}#pr{right:calc(var(--r) + max(9%,104px))}.touch .pole{display:block}
 .icon.go2{position:absolute;right:calc(var(--r) + 20px);bottom:calc(var(--b) + 20px);width:68px;height:68px;padding:18px;border-radius:50%;background:#22304f4d;display:none;touch-action:none}.icon.go2.hold{opacity:1;background:var(--sun)}.touch .icon.go2{display:block}
@@ -33,26 +36,32 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #map header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 20px}#map h2{margin:0;font-size:26px;font-weight:600;line-height:1.05}
 #plan{flex:1;min-height:0;position:relative;overflow:hidden;background:#dfe2ee}#plan canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
 #runs{display:flex;gap:4px;overflow-x:auto;padding:10px 14px 14px;touch-action:pan-x}#runs button{flex:none;display:grid;grid-template-columns:auto auto;gap:2px 9px;align-items:center;text-align:left;border-radius:12px;padding:9px 14px}#runs button:hover{background:#e9ebf3}#runs i{width:14px;height:14px;border-radius:50%;background:var(--c)}#runs small{grid-column:2;font-weight:400;font-size:14px;font-variant-numeric:tabular-nums}
+#runs i.sq{border-radius:3px}#runs [aria-disabled=true]{opacity:.5}#mapHint{margin:0;font-size:15px;font-weight:400}
+#result{flex-direction:row;background:none}#rSide{width:min(340px,46vw);background:#22304feb;color:#fff;padding:20px 22px;display:flex;flex-direction:column;gap:4px;overflow:auto}#rSide p{margin:0}#rKind{font-size:15px;font-weight:400;opacity:.85}#rName{margin:0;font-size:29px;line-height:1.05;font-weight:600}#rTitle{margin:12px 0 0!important;font-size:20px;color:#ffe2b0}#rGain p{font-size:16px;font-weight:600}#rList{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:12px 0 auto;font-size:17px;font-weight:400;font-variant-numeric:tabular-nums}#rList dt{text-align:right}#rList dd{margin:0}#rList .mine{font-weight:600;font-size:20px}#rList .miss{opacity:.6}#rList .m3{color:#ffd257}#rList .m2{color:#dfe6f2}#rList .m1{color:#eba678}#rSide button{text-align:left;background:#ffffff1f;border-radius:12px;margin-top:6px}#rSide button:focus-visible{outline-color:#ffd257}#rMap{flex:1;min-width:0;height:100%}
+@media(max-width:620px){#result{flex-direction:column-reverse}#rSide{width:100%;max-height:70%}#rMap{width:100%;height:auto;min-height:0}}
+@media(max-height:460px){#brief{bottom:calc(var(--b) + 10px);padding:6px 20px 7px}#brief b{font-size:20px}#brief span,#brief i{display:inline;font-size:15px}#brief i{margin-left:10px}#rSide{padding:12px 18px;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:min-content;gap:3px 8px}#rSide>*{grid-column:1/-1}#rSide>button{grid-column:auto;text-align:center}#rName{font-size:24px}#rTitle{margin-top:4px!important}#rList{margin:4px 0;gap:0 14px;font-size:16px}}
 #pause{align-items:center;justify-content:center;gap:12px;background:#fbf8faf0;overflow:auto}#pause h2{margin:0 0 6px;font-size:34px;font-weight:600;line-height:1.05}#pause button{width:260px;max-width:86vw}#pause dl{display:grid;grid-template-columns:auto auto;gap:3px 18px;margin:12px 16px 0;font-size:16px;font-weight:400}#pause dt{font-weight:600;text-align:right}#pause dd{margin:0}
 @media(max-height:560px){#pause{justify-content:flex-start;padding-top:16px}#pause h2{font-size:24px}#pause button{min-height:42px;padding:9px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <canvas id="view" tabindex="0" aria-label="Jogo de esqui"></canvas>
 <div id="load"><h1>Alva</h1><i><b></b></i></div>
-<section id="title" hidden><h1>Alva</h1><p id="help"></p><div class="row" id="paints" role="group" aria-label="Cor da roupa"></div><div class="row"><button class="go" id="play">Descer</button><button class="soft" id="toMap">Escolher pista</button></div></section>
+<section id="title" hidden><h1>Alva</h1><p id="help"></p><div class="row" id="paints" role="group" aria-label="Cor da roupa"></div><div class="row"><button class="go" id="play">Descer</button><button class="soft" id="playZen">Modo Zen</button><button class="soft" id="toMap">Escolher pista</button></div></section>
 <div id="hud" hidden>
   <div id="left"><button class="icon" id="back" aria-label="Voltar no tempo (segure)"><svg viewBox="0 0 24 24"><path d="M12 6 5 12l7 6zM20 6l-7 6 7 6z"/></svg></button><span id="score"></span></div>
-  <div id="run"></div>
+  <div id="stat"></div>
   <div id="right"><button class="icon" id="openMap" aria-label="Mapa das pistas"><svg viewBox="0 0 24 24"><path d="m2 20 7-13 4 7 2-3 7 9z"/><path d="m7 11 2 2 2-2"/></svg></button><button class="icon" id="openPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
-  <div id="pop" role="status"></div><div id="note" role="status"></div>
+  <div id="pop" role="status"></div><div id="note" role="status"></div><div id="brief" role="status"><b></b><span></span><i></i></div>
   <button class="icon go2" id="go" aria-label="Acelerar (segure, ou toque para deixar ligado)"><svg viewBox="0 0 24 24"><path d="m5 5 7 7-7 7M12 5l7 7-7 7"/></svg></button>
   <div class="pole" id="pl"><svg viewBox="0 0 24 48"><path d="M12 2v43M8 38h8M9 3h6v8H9z"/></svg></div><div class="pole" id="pr"><svg viewBox="0 0 24 48"><path d="M12 2v43M8 38h8M9 3h6v8H9z"/></svg></div>
 </div>
-<section id="map" class="sheet" hidden><header><h2 id="mapName"></h2><button id="closeMap">Fechar</button></header><div id="plan"><canvas></canvas></div><div id="runs"></div></section>
-<section id="pause" class="sheet" hidden><h2>Pausa</h2><button class="go" id="resume">Continuar</button><button id="pauseMap">Mapa das pistas</button><button id="camera"></button><button id="sound"></button><button id="full">Tela cheia</button><dl id="keys"></dl></section>
+<section id="map" class="sheet" hidden><header><div><h2 id="mapName"></h2><p id="mapHint" role="status"></p></div><button id="closeMap">Fechar</button></header><div id="plan"><canvas></canvas></div><div id="runs"></div></section>
+<section id="pause" class="sheet" hidden><h2>Pausa</h2><button class="go" id="resume">Continuar</button><button id="retry">Recomeçar desafio</button><button id="leave">Sair do desafio</button><button id="pauseMap">Mapa das pistas</button><button id="camera"></button><button id="sound"></button><button id="zen"></button><button id="full">Tela cheia</button><dl id="keys"></dl></section>
+<section id="result" class="sheet" hidden><div id="rSide"><p id="rKind"></p><h2 id="rName"></h2><p id="rTitle"></p><div id="rGain"></div><dl id="rList"></dl><button id="again">Repetir</button><button id="next">Continuar</button></div><canvas id="rMap"></canvas></section>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="maps/alva.js"></script>
 <script src="maps/alva-tracks.js"></script>
+<script src="maps/alva-challenges.js"></script>
 <script src="world.js"></script>
 <script src="physics.js"></script>
 <script src="light.js"></script>
@@ -63,6 +72,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 <script src="skier.js"></script>
 <script src="bots.js"></script>
 <script src="powder.js"></script>
+<script src="challenges.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>
 </body></html>
