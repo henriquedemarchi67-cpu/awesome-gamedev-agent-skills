@@ -4,7 +4,7 @@ const Truck = (() => {
   // Acabamentos: [cor, aspereza, metal]
   const F = {
     paint: ['#c5231b', 0.22, 0.25], black: ['#232528', 0.5, 0.1], matte: ['#2a2b2e', 0.85, 0], rubber: ['#29292c', 0.9, 0], tread: ['#2f2f32', 0.94, 0], rim: ['#24272b', 0.34, 0.7], chrome: ['#d5d9dd', 0.14, 1], steel: ['#7f858c', 0.4, 0.8],
-    frame: ['#2b2e31', 0.4, 0.5], spring: ['#f2b705', 0.4, 0.2], glass: ['#0b1216', 0.04, 0.6], lamp: ['#fff7e0', 0.15, 0], red: ['#8d0f0c', 0.2, 0], amber: ['#e07a10', 0.25, 0], white: ['#eceae2', 0.35, 0.05], green: ['#1f6a4a', 0.35, 0.05], rust: ['#7a5236', 0.9, 0.1], wood: ['#6b5137', 0.9, 0], plank: ['#a5835a', 0.9, 0], plank2: ['#83664a', 0.92, 0], sign: ['#f6c21c', 0.45, 0], line: ['#f4efe2', 0.4, 0.1],
+    frame: ['#2b2e31', 0.4, 0.5], spring: ['#f2b705', 0.4, 0.2], glass: ['#0b1216', 0.04, 0.6], lamp: ['#fff7e0', 0.15, 0], red: ['#8d0f0c', 0.2, 0], amber: ['#e07a10', 0.25, 0], white: ['#eceae2', 0.35, 0.05], green: ['#1f6a4a', 0.35, 0.05], rust: ['#7a5236', 0.9, 0.1], wood: ['#6b5137', 0.9, 0], plank: ['#a5835a', 0.9, 0], plank2: ['#83664a', 0.92, 0], sign: ['#f6c21c', 0.45, 0], line: ['#f4efe2', 0.4, 0.1], tile: ['#a2431f', 0.8, 0], stone: ['#8b8676', 0.95, 0], board: ['#5e3d22', 0.85, 0], cream: ['#d9c9a3', 0.85, 0], glow: ['#ffc65c', 0.3, 0], alert: ['#d2231a', 0.42, 0],
   };
   class Kit {
     constructor() { this.p = []; this.n = []; this.c = []; this.r = []; }
@@ -36,7 +36,8 @@ const Truck = (() => {
   const poly = pts => new THREE.Shape(pts.map(p => new THREE.Vector2(...p)));
   const R = 3.2;
 
-  function wheel(snow) {
+  function wheel(tread = 'lama', rim = 0) { // tread: lama, blocos, pas ou neve; rim: 0 seis raios, 1 estrela, 2 fechada, 3 turbina
+    const snow = tread === 'neve';
     const k = new Kit(), pro = [[1.78, -1.28], [1.98, -1.52], [2.3, -1.7], [2.62, -1.68], [2.84, -1.46], [2.94, -1.1], [2.98, 0], [2.94, 1.1], [2.84, 1.46], [2.62, 1.68], [2.3, 1.7], [1.98, 1.52], [1.78, 1.28]].map(p => new THREE.Vector2(...p)), turn = [0, 0, Math.PI / 2];
     k.add(new THREE.LatheGeometry(pro, 44), 'rubber', [0, 0, 0], turn);
     const N = 20, lug = (w, h, l, f, place) => { const g = new THREE.BoxGeometry(w, h, l), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { p.setX(i, p.getX(i) * 0.9); p.setZ(i, p.getZ(i) * 0.72); } const q = g.toNonIndexed(); place(q); k.add(q, f); }; // garra mais estreita em cima
@@ -48,6 +49,11 @@ const Truck = (() => {
         lug(0.34, 0.8, 0.5, 'tread', g => { g.rotateZ(-s * 0.16); g.translate(s * 1.72, R - 0.66, 0); g.rotateX(a + d * 0.9); });
         stud(s * 0.26, R + 0.08, a); stud(s * 0.72, R + 0.08, a + 0.02); stud(s * 1.24, R + 0.08, a + d * 0.9, true); stud(s * 1.58, R + 0.02, a + d * 0.9 + 0.04, true);
       }
+    } else if (tread === 'blocos') { // blocos quadrados, como pneu de pedra
+      for (let i = 0; i < 18; i++) for (const s of [-1, 1]) { const a = (i + (s > 0 ? 0.5 : 0)) / 18 * Math.PI * 2, d = Math.PI / 18;
+        lug(0.82, 0.5, 0.78, 'tread', g => { g.translate(s * 0.45, R - 0.24, 0); g.rotateX(a); }); lug(0.84, 0.54, 0.74, 'tread', g => { g.translate(s * 1.34, R - 0.28, 0); g.rotateX(a + d); }); lug(0.3, 0.74, 0.66, 'tread', g => { g.rotateZ(-s * 0.2); g.translate(s * 1.66, R - 0.74, 0); g.rotateX(a + d); }); }
+    } else if (tread === 'pas') { // pás de areia: poucas, altas e de ponta a ponta
+      for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; for (const s of [-1, 1]) { lug(1.5, 0.74, 0.24, 'tread', g => { g.rotateY(s * 0.3); g.translate(s * 0.72, R - 0.36, 0); g.rotateX(a); }); lug(0.26, 0.8, 0.24, 'tread', g => { g.rotateZ(-s * 0.2); g.translate(s * 1.52, R - 0.66, -0.26); g.rotateX(a); }); } lug(0.34, 0.6, 0.5, 'tread', g => { g.translate(0, R - 0.42, 0); g.rotateX(a); }); }
     } else for (let i = 0; i < N; i++) for (const s of [-1, 1]) { // garra em V: meio, ombro e o dente que desce pela lateral
       const a = (i + (s > 0 ? 0.5 : 0)) / N * Math.PI * 2;
       lug(1.12, 0.5, 0.46, 'tread', g => { g.rotateY(s * 0.62); g.translate(s * 0.44, R - 0.24, -0.16); g.rotateX(a); }); lug(0.72, 0.5, 0.5, 'tread', g => { g.rotateY(s * 0.16); g.translate(s * 1.18, R - 0.27, 0.27); g.rotateX(a); });
@@ -58,7 +64,11 @@ const Truck = (() => {
       const side = [0, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2], ring = (pts, f) => k.add(new THREE.LatheGeometry(pts.slice().reverse().map(([r, y]) => new THREE.Vector2(r, y)), 40), f, [0, 0, 0], side);
       ring([[1.56, 1.06], [1.6, 1.44], [1.72, 1.54], [1.94, 1.52], [1.98, 1.36]], snow ? 'paint' : 'chrome'); ring([[0.01, 0.52], [0.56, 0.52], [0.9, 0.4], [1.36, 0.5], [1.56, 1.06]], 'rim'); // anel que prende o pneu, e o disco escuro lá dentro
       for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2; k.add(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 6), 'steel', [s * 1.56, Math.cos(a) * 1.83, Math.sin(a) * 1.83], turn); }
-      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, g = new THREE.BoxGeometry(0.2, 1.02, 0.42), p = g.attributes.position; for (let j = 0; j < p.count; j++) if (p.getY(j) < 0) { p.setZ(j, p.getZ(j) * 1.35); p.setX(j, p.getX(j) + s * 0.02); } g.rotateZ(-s * 0.3); g.translate(s * 0.82, 1.06, 0); g.rotateX(a); k.add(g, 'chrome'); }
+      const spokes = (n, w, h, d, root, tip, twist = 0) => { for (let i = 0; i < n; i++) { const g = new THREE.BoxGeometry(w, h, d), p = g.attributes.position; for (let j = 0; j < p.count; j++) { const in_ = p.getY(j) < 0; p.setZ(j, p.getZ(j) * (in_ ? root : tip)); if (in_) p.setX(j, p.getX(j) + s * 0.02); } if (twist) g.rotateY(twist * s); g.rotateZ(-s * 0.3); g.translate(s * 0.82, 1.06, 0); g.rotateX(i / n * Math.PI * 2); k.add(g, 'chrome'); } };
+      if (rim === 1) { spokes(5, 0.24, 1.08, 0.62, 0.7, 1.35); for (let i = 0; i < 5; i++) { const g = new THREE.BoxGeometry(0.06, 0.66, 0.16); g.rotateZ(-s * 0.3); g.translate(s * 0.97, 1.14, 0); g.rotateX(i / 5 * Math.PI * 2); k.add(g, 'rim'); } }
+      else if (rim === 2) { ring([[0.4, 1.02], [0.62, 0.98], [1.3, 0.8], [1.56, 1.06]], 'chrome'); for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; k.add(new THREE.CylinderGeometry(0.17, 0.17, 0.06, 14), 'rim', [s * 0.89, Math.cos(a) * 1.08, Math.sin(a) * 1.08], [0, 0, -s * (Math.PI / 2 - 0.0)]); } }
+      else if (rim === 3) spokes(15, 0.07, 1.06, 0.42, 0.55, 1.1, 0.75);
+      else spokes(6, 0.2, 1.02, 0.42, 1.35, 1);
       k.add(new THREE.CylinderGeometry(0.44, 0.6, 0.5, 20), 'rim', [s * 0.78, 0, 0], [0, 0, -s * Math.PI / 2]); k.add(new THREE.CylinderGeometry(0.3, 0.36, 0.22, 16), 'paint', [s * 1.1, 0, 0], [0, 0, -s * Math.PI / 2]);
       for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * Math.PI * 2; k.add(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 6), 'steel', [s * 1.04, Math.cos(a) * 0.45, Math.sin(a) * 0.45], turn); }
     }
@@ -157,6 +167,18 @@ const Truck = (() => {
     if (kind === 'rock') { B(-0.9, 0, 0.35, 2.6, -0.5); for (const [x, y, s] of [[0.2, 0.7, 0.6], [0.8, -0.1, 0.5], [0.3, -0.8, 0.7]]) B(x, y, s, s, 0.6); }
     return k.done();
   }
+  // Seta de curva fechada, para a direita (1) ou para a esquerda (-1)
+  function chevron(way) { const k = new Kit(); for (const x of [-1.3, 1.3]) k.bar([x, -3, -0.15], [x, 5.4, -0.15], 0.15, 'steel', 7); k.box(4.6, 3.9, 0.14, 'alert', [0, 4.2, 0]); k.box(4.9, 4.2, 0.08, 'white', [0, 4.2, -0.07]); for (const x of [-0.95, 0.75]) for (const s of [-1, 1]) k.box(1.95, 0.72, 0.1, 'white', [way * (x + 0.1), 4.2 + s * 0.62, 0.06], [0, 0, -way * s * 0.72]); return k.done(); }
+  // Casa de madeira da serra: base de pedra, varanda, telhado de duas águas e chaminé
+  function cabin() {
+    const k = new Kit(), W = 15, D = 12; k.box(W * 2 + 1, 14, D * 2 + 1, 'stone', [0, -3.5, 0]); k.box(W * 2, 10, D * 2, 'cream', [0, 8.5, 0]); k.box(W * 2 + 0.6, 8.6, D * 2 + 0.6, 'board', [0, 17.5, 0]);
+    const gable = new THREE.Shape([new THREE.Vector2(-D - 0.3, 21.5), new THREE.Vector2(D + 0.3, 21.5), new THREE.Vector2(0, 31)]), g = new THREE.ExtrudeGeometry(gable, { depth: W * 2 + 0.4, bevelEnabled: false }); g.translate(0, 0, -W - 0.2); g.rotateY(Math.PI / 2); k.add(g, 'board');
+    const a = Math.atan2(10.4, 15.4), L = Math.hypot(10.4, 15.4) + 1.2; for (const s of [-1, 1]) { k.box(W * 2 + 6, 0.8, L, 'tile', [0, 25.7, s * 7.9], [s * a, 0, 0]); for (let i = 0; i < 6; i++) k.box(W * 2 + 6.1, 0.3, 0.3, 'tile', [0, 31.1 - (i + 0.6) * 1.66, s * (i + 0.6) * 2.5], [s * a, 0, 0]); } k.box(W * 2 + 6.2, 0.9, 1.4, 'tile', [0, 31.4, 0]);
+    k.box(3.4, 9, 3.4, 'stone', [7, 30.5, 4.5]); k.box(4.2, 0.9, 4.2, 'stone', [7, 35.3, 4.5]);
+    for (const s of [-1, 1]) { for (const x of [-9, 0, 9]) for (const y of [9, 17.6]) { if (!x && y < 10 && s > 0) { k.box(4.4, 8.2, 0.5, 'board', [0, 7.6, D + 0.2]); continue; } k.box(4.6, 4.8, 0.4, 'white', [x, y, s * (D + 0.35)]); k.box(3.6, 3.8, 0.5, 'glow', [x, y, s * (D + 0.4)]); k.box(0.3, 3.8, 0.6, 'white', [x, y, s * (D + 0.42)]); } k.box(0.4, 4.8, 4.6, 'white', [s * (W + 0.35), 17.6, 0]); k.box(0.5, 3.8, 3.6, 'glow', [s * (W + 0.4), 17.6, 0]); }
+    k.box(W * 2 + 2, 0.6, 4.6, 'plank2', [0, 13, D + 2.3]); k.box(W * 2 + 2, 0.4, 0.4, 'plank', [0, 16.4, D + 4.4]); for (let i = 0; i <= 10; i++) k.box(0.35, 3.4, 0.35, 'plank', [-W - 0.8 + i * (W * 2 + 1.6) / 10, 14.8, D + 4.4]); for (const x of [-W, W]) k.box(0.8, 10, 0.8, 'plank2', [x, 8, D + 4.2]);
+    for (let i = 0; i < 5; i++) for (let j = 0; j < 4 - (i > 2 ? 1 : 0); j++) k.add(new THREE.CylinderGeometry(0.75, 0.75, 5, 8), 'wood', [-W - 3.4, 3.9 + i * 1.35, -6 + j * 1.55 + (i % 2) * 0.7], [0, 0, Math.PI / 2]); return k.done();
+  }
   // Baliza listrada na beirada do buraco
   function post() { const k = new Kit(); for (let i = 0; i < 6; i++) k.add(new THREE.CylinderGeometry(0.42, 0.42, 1.25, 12), i % 2 ? 'line' : 'paint', [0, -0.4 + i * 1.25, 0]); return k.done(); }
   // Baliza alta: vermelha e amarela na neve, de madeira com bandeirola na areia
@@ -212,5 +234,5 @@ const Truck = (() => {
     k.bar([-half * 0.7, -11, -len / 2], [half * 0.7, -11, -len / 2], 0.4, 'wood', 7); return k.done();
   }
 
-  return { Kit, F, V, wheel, body, axle, shock, link, bus, ride, RIDES, bridge, sign, post, pole, flag, pine, gate };
+  return { Kit, F, V, wheel, body, axle, shock, link, bus, ride, RIDES, bridge, sign, chevron, cabin, post, pole, flag, pine, gate };
 })();

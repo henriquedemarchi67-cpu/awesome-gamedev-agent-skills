@@ -51,7 +51,7 @@ const Physics = (() => {
     const angle = steerAngle(input.steer, speed) * (stats.turn || 1), force = V(), torque = V(), normals = V();
     const drag = venue.drag ? venue.drag(b.p.x, b.p.z) : 0;
     const top = stats.speed * (input.turbo ? 1.35 : 1) * (1 - drag * 0.45), power = stats.accel * (input.turbo ? 1.8 : 1) * (1 - drag * 0.3);
-    const k = share * gravity / SAG, c = 1.25 * Math.sqrt(k * share);
+    const k = share * gravity / SAG, ride = stats.ride || 1, c = 1.25 * ride * Math.sqrt(k * share); // ride: suspensão melhor amortece mais e balança menos
     let grounded = 0, slick = 0;
 // Drift só com o freio de mão apertado. O peso balança com atraso para o lado de fora da curva (sway); quem joga para um
     // lado e vira para o outro pega o balanço voltando (flick), e a traseira solta mais rápido e com mais ângulo. Soltou, agarra.
@@ -93,7 +93,7 @@ const Physics = (() => {
       const max = 0.5 + 0.3 * b.flick, wide = Math.max(Math.abs(side) - max, 0) * Math.sign(side), yaw = k && !input.locked ? (b.veer * 0.85 - input.steer * (held ? 1.3 + 1.5 * b.flick : 0.25) * clamp(speed / 40, -1, 1) - side * (held ? 0.45 : 3) - wide * 7 - spin.y) * 8 : 0;
       // No gelo o volante aponta o nariz e o caminhão vai de lado; passando do ponto, o nariz volta para onde ele anda
       const icy = b.icy = clamp((slick / grounded - 0.45) / 0.4, 0, 1), k2 = Math.max(icy, b.skid * 0.85), yaw2 = input.locked ? 0 : (-input.steer * (1.55 + 0.5 * b.skid) * clamp(speed / 40, -1, 1) - side * (1.5 + 0.9 * b.skid) - spin.y) * (4.5 + 4 * b.skid), mix = (a, b) => a + (b - a) * icy;
-      b.slide = mix(k, k2) * side; assist.set(lean.x * 14 - spin.x * 2, mix(-spin.y * 0.6 * (1 - k) + yaw * k, -spin.y * 0.6 * (1 - k2) + yaw2 * k2), lean.z * 22 - spin.z * 3);
+      b.slide = mix(k, k2) * side; assist.set(lean.x * 14 * ride - spin.x * 2 * ride, mix(-spin.y * 0.6 * (1 - k) + yaw * k, -spin.y * 0.6 * (1 - k2) + yaw2 * k2), lean.z * 22 * ride - spin.z * 3 * ride);
     } else {
       const lean = up.y > -0.2 ? local(up.clone().cross(UP)) : V();
       let pitch = -spin.x * 0.8, yaw = -spin.y * 1.2;

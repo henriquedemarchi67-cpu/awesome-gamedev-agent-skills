@@ -10,6 +10,25 @@ const Settings = {
     { id: 'extremo', name: 'Extremo', free: 0.6, width: 0.84, gap: 1.27, more: 1.9, time: 0.9, about: 'Quase da largura do caminhão' },
   ],
   sizes: [{ id: 'curta', name: 'Curta', n: 1 }, { id: 'media', name: 'Média', n: 2 }, { id: 'longa', name: 'Longa', n: 3 }, { id: 'inteira', name: 'Inteira', n: 99 }],
+  // Moedas: prêmio por posição em cada trecho corrido com robôs, e por manobra pousada sobre as rodas
+  coins: { place: [150, 90, 55, 30], level: [1, 1.4, 1.9], flip: 15, spin: 12, roll: 20, more: 10 }, // more: a mais por volta extra no mesmo salto
+  // Garagem. Cada peça tem cinco níveis; no quinto o ganho é o que está em gain (0,1 = 10%)
+  garage: {
+    price: [150, 300, 500, 800, 1200],
+    botGain: 0.06, // com tudo no máximo, os robôs andam isto a mais
+    parts: [
+      { id: 'motor', name: 'Motor', about: 'Mais arrancada e velocidade final', gain: { speed: 0.1, accel: 0.15 } },
+      { id: 'pneu', name: 'Borracha', about: 'Segura mais nas curvas', gain: { grip: 0.15 } },
+      { id: 'mola', name: 'Suspensão', about: 'Pousa firme e balança menos', gain: { ride: 0.15 } },
+      { id: 'turbo', name: 'Turbo', about: 'Dura mais e enche mais depressa', gain: { tank: 0.15 } },
+    ],
+    colors: [['#c5231b', 'Vermelho', 0], ['#eceae2', 'Branco', 0], ['#17191c', 'Preto', 0], ['#e0620e', 'Laranja', 80], ['#f0b400', 'Amarelo', 80], ['#5f9e1c', 'Limão', 80], ['#0d5c3a', 'Verde', 80], ['#0e8f97', 'Turquesa', 80], ['#1a58b0', 'Azul', 80], ['#2b2372', 'Índigo', 80], ['#7c1fa0', 'Roxo', 80], ['#d83a86', 'Rosa', 80]],
+    finish: [['Brilhante', 0, 0.2, 0.2], ['Fosco', 250, 0.68, 0], ['Metálico', 400, 0.27, 0.72]], // brilho e metal
+    art: [['Lisa', 0], ['Faixas', 200], ['Xadrez', 300], ['Chamas', 400], ['Raios', 400], ['Camuflada', 500]],
+    rim: [['Seis raios', 0], ['Estrela', 200], ['Fechada', 300], ['Turbina', 350]],
+    metal: [['Cromada', 0, '#d5d9dd', 0.14, 1], ['Preta', 100, '#1d1f22', 0.35, 0.4], ['Grafite', 150, '#5a6068', 0.25, 0.9], ['Dourada', 300, '#d9a13a', 0.2, 1]],
+    tyre: [['Lama', 0], ['Blocos', 250], ['Pás', 400]],
+  },
   // stages: gaps = largura dos buracos em metros (21 ou mais pede turbo); gold = segundos para a terceira estrela.
   // bay = largura mínima onde dois veículos se cruzam. cover = estrada sob a pedra, em metros desde o começo da pista.
   tracks: {

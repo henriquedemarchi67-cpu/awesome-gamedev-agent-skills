@@ -2,36 +2,41 @@
 const Rivals = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathUtils, UP = V(0, 1, 0);
   const CREW = [
-    { name: 'Faísca', color: '#f0a800', edge: 0.02, off: 0.35 },
-    { name: 'Jamanta', color: '#1a58b0', edge: 0, off: -0.4 },
-    { name: 'Gavião', color: '#2c8a3c', edge: -0.02, off: 0.05 },
+    // style: turbo gasta o tanque nas retas e freia cedo; ram vai para cima de você; line corta a curva por dentro e quase não freia
+    { name: 'Faísca', color: '#f0a800', alt: '#17191c', art: 4, style: 'turbo', edge: 0.01, bend: 0.97, off: 0.35 },
+    { name: 'Jamanta', color: '#1a58b0', alt: '#eceae2', art: 1, style: 'ram', edge: 0.015, bend: 1, off: -0.4 },
+    { name: 'Gavião', color: '#2c8a3c', alt: '#f6c21c', art: 3, style: 'line', edge: -0.015, bend: 1.045, off: 0.05 },
   ];
   // Ritmo por dificuldade: base do robô, quanto ele espera por você, quanto corre atrás, o ritmo com você colado nele, de quantos em quantos segundos erra (0: nunca) e quanto arrisca nas curvas
   const PACE = [{ base: 1, wait: 0.24, chase: 0.12, near: 1.01, slip: 0, bold: 1.03 }, { base: 1.06, wait: 0.14, chase: 0.1, near: 1.06, slip: 0, bold: 1.07 }, { base: 1.12, wait: 0.04, chase: 0.1, near: 1.12, slip: 0, bold: 1.07 }], ROOM = 30; // ROOM: largura em que dois caminhões passam lado a lado
 
-  // ---- robôs: só a corrida, sem desenho. G: { road, physics, cfg, boost(): ajustes do caminhão, rides, rolling, train, solids(s), hit(força, robô) }
+  // ---- robôs: só a corrida, sem desenho. G: { road, physics, cfg, boost(): ajustes do caminhão, tier(): quanto da sua garagem está cheia, 0 a 1, rides, rolling, train, solids(s), hit(força, robô) }
   function crew(G) {
-    const Road = G.road, P = G.physics, cfg = G.cfg, M = Road.M, venue = Road.physics, pace = PACE[Road.diff], { LENGTH, gaps, locate, level } = Road; let bots = [], end = 0, shield = 0;
-    const wide = s => Road.left(s) + Road.right(s), mid = s => (Road.right(s) - Road.left(s)) / 2;
+    const Road = G.road, P = G.physics, cfg = G.cfg, M = Road.M, venue = Road.physics, pace = PACE[Road.diff], { LENGTH, gaps, locate, level } = Road; let bots = [], end = 0, shield = 0, gain = 1;
+    const APEX = 1, wide = s => Road.left(s) + Road.right(s), mid = s => (Road.right(s) - Road.left(s)) / 2;
     const place = (r, s, v) => { const o = Road.pose(s, r.u); Object.assign(r.b, P.body(o.p, o.yaw)); r.b.v.set(-Math.sin(o.yaw), 0, -Math.cos(o.yaw)).multiplyScalar(v); r.s = s; r.p0.copy(r.b.p); r.q0.copy(r.b.q); r.jam = r.back = r.tip = r.out = 0; r.jumped = true; };
-    function start(s0, to) { // na pista larga, em grade; na estreita, em fila
+    function start(s0, to) { gain = 1 + (cfg.garage?.botGain || 0) * (G.tier ? G.tier() : 0); // na pista larga, em grade; na estreita, em fila
       end = to; shield = 0; const roomy = wide(s0 + 11 * M) >= ROOM;
       bots = CREW.map((c, i) => { const r = { ...c, i, b: {}, p0: V(), q0: new THREE.Quaternion(), mode: 'drive', wait: 0.03 + 0.05 * i, t: 0, falls: 0, time: 0, thru: 0, held: 0, oops: 0, calm: pace.slip * (0.45 + 0.55 * ((i * 0.37 + Math.random()) % 1)), side: 0, v: 0, u: 0 }, s = s0 + (roomy ? [11, 11, 22][i] : [11, 22, 33][i]) * M; r.u = mid(s) + (roomy ? [8, -8, 0][i] : 0); place(r, s, 0); return r; });
     }
     // O limite das curvas: a mesma conta do piloto de testes
     const limit = (s, far) => { let t = 160; for (let d = 0; d < far; d += 10) t = Math.min(t, Math.sqrt(105 / Math.max(Math.abs(Road.bend(Math.min(s + d, LENGTH))), 0.0006) + 70 * d)); return t; };
     function rhythm(r, me) { // perto de você ele acelera para não atrapalhar; longe na frente, espera
-      const gap = (me.s - r.s) / M; if (gap < 0 && gap > -28 && wide(r.s) < ROOM) return Math.max(pace.near + r.edge, 0.8); const k = clamp(gap / 120, -1, 1); return pace.base + r.edge + k * (k < 0 ? pace.wait : pace.chase);
+      const gap = (me.s - r.s) / M; if (gap < 0 && gap > -28 && wide(r.s) < ROOM) return Math.max(pace.near + r.edge, 0.8) * gain; const k = clamp(gap / 120, -1, 1); return (pace.base + r.edge + k * (k < 0 ? pace.wait : pace.chase)) * gain;
     }
     function think(r, me) {
       const b = r.b, s = r.s, skill = rhythm(r, me), look = Math.min(s + Math.min(26 + Math.max(b.speed, 0) * 0.34, 0.9 / Math.max(Math.abs(Road.bend(s + 20)), 0.004)), LENGTH), L = Road.left(look), R = Road.right(look), spare = Math.max((L + R) / 2 - 8.2, 0);
-      let u = mid(look) + r.off * spare, want = limit(s, 190) * Math.min(skill, pace.bold), top = cfg.truck.speed * skill; want = Math.min(want, top);
-      const gap = gaps.find(g => s < g.b && s > g.a - 75 * M); let turbo = !!(gap && gap.w > 15 * M && s > gap.a - 60 * M && b.speed < 125) || (!gap && skill > 1.03 && want > 108 && (r.fuel > 30 || (r.was && r.fuel > 0)));
+      const bold = pace.bold * r.bend, turn = Road.bend(look) * M; let u = mid(look) + (r.style === 'line' ? clamp(turn * APEX * 26, -0.85, 0.85) : r.off) * spare, want = limit(s, 190) * Math.min(skill, bold), top = cfg.truck.speed * skill; want = Math.min(want, top);
+      const gap = gaps.find(g => s < g.b && s > g.a - 75 * M); let turbo = !!(gap && gap.w > 15 * M && s > gap.a - 60 * M && b.speed < 125) || (!gap && (r.style === 'turbo' ? want > 112 : skill > 1.03 && want > 108) && (r.fuel > (r.style === 'turbo' ? 45 : 30) || (r.was && r.fuel > 0)));
       const ride = G.rides().find(o => o.s > s - 15 * M && o.s - s < 60 * M), pile = Road.rocks.find(o => look > o.s - 4 * M && s < o.s + 16 * M), stone = G.rolling().find(o => o.state === 'roll' && o.site > s - 3 * M && o.site < s + 60 * M), t = G.train();
       if (ride) { u = Road.side(s) > 0 ? -L + 6.8 : R - 6.8; want = Math.min(want, 45); } else if (pile) { const g = Road.sd(look); u = -g * (Road.half(look, -g) - 6.6 - 0.45 * Road.hard.free * M); }
+      // Jamanta: perto de você, larga o traçado e vem para cima; depois da batida, sossega uns segundos
+      r.calmT = Math.max((r.calmT || 0) - 1 / 60, 0); const near = (me.s - s) / M, hunt = r.style === 'ram' && !me.gone && !gap && !ride && !pile && !stone && !r.calmT && !r.thru && !shield && near > -5 && near < 16 && Math.max(me.b.speed || 0, 0) > 18;
+      if (hunt) { if (wide(s) >= ROOM) u = clamp(me.u, -L + 7, R - 7); want = Math.min(want, Math.max(me.b.speed, 0) + (near < 7 ? 16 : 30)); if (near < 0) want = Math.min(want, me.b.speed - 6); }
       // Quem está na frente: passa pelo lado com mais espaço, ou segue atrás
       let held = false; for (const o of [me, ...bots]) {
         if (o === r || o.gone || o.mode === 'down' || o.mode === 'rail') continue; const d = o.s - s; if (d <= 0 || d > 42 * M) continue; const v = Math.max(o.b.speed || 0, 0); if (d > 14 * M && v > b.speed - 4) continue;
+        if (o === me && hunt) continue;
         if (!ride && !pile && !gap && Math.min(wide(s), wide(o.s), wide(look)) >= ROOM) { const a = o.u + Road.left(o.s), c = Road.right(o.s) - o.u; if (!r.side || Math.max(r.side > 0 ? c : a) < 15) r.side = c > a ? 1 : -1; u = clamp(o.u + r.side * 15.5, -L + 7, R - 7); if (d < 9 * M && Math.abs(o.u - r.now) < 12) want = Math.min(want, v + 14); }
         else if (Math.abs(o.u - r.now) < 13 && !(r.thru > 0 && o === me)) { want = Math.min(want, Math.max(v + (d / M - 8) * 3, 0)); held = d < 14 * M && v < 20; }
       }
@@ -84,7 +89,7 @@ const Rivals = (() => {
         if (me.gone || shield || r.thru) r.mixed = true; else if (r.mixed && r.b.p.distanceToSquared(me.b.p) > 400) r.mixed = false;
         if (!r.mixed && Math.abs(r.b.p.x - me.b.p.x) + Math.abs(r.b.p.z - me.b.p.z) < 34) { const b = me.b, p = b.p.clone(), v = b.v.clone(), w = b.w.clone(), hard = P.bump(b, r.b), dp = b.p.clone().sub(p); dp.y = 0; b.p.addScaledVector(dp, -0.15); r.b.p.addScaledVector(dp, -0.15); b.v.lerp(v, 0.12); b.w.lerp(w, 0.2);
           if (wide(me.s) < ROOM) { const yaw = Road.pose(me.s, 0).yaw, x = Math.cos(yaw), z = -Math.sin(yaw), calm = (to, from) => { const k = ((to.x - from.x) * x + (to.z - from.z) * z) * 0.55; to.x -= x * k; to.z -= z * k; }; calm(b.p, p); calm(b.v, v); } // estrada estreita: metade do empurrão para o lado
-          if (hard > 3) G.hit(hard, r); }
+          if (r.style === 'ram' && hard > 5) { r.calmT = 3.5; b.v.addScaledVector(v.clone().negate().add(b.v).setY(0), 0.3); } if (hard > 3) G.hit(hard, r); }
         for (const o of bots) if (o.i > r.i && o.mode !== 'rail' && !(r.thru || o.thru)) P.bump(r.b, o.b);
       }
     }
