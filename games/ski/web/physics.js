@@ -15,7 +15,7 @@ const Ski = (() => {
   // quanto falta para tocar o chão
   function airtime(b, w) { let T = 0.06; while (T < 4.5 && b.p.y + b.v.y * T - G / 2 * T * T > w.height(b.p.x + b.v.x * T, b.p.z + b.v.z * T) - 0.03) T += T < 0.5 ? 0.05 : 0.1; return T; }
   // power: o impulso guardado no agachamento vira giro. free: num pulinho quase não se gira; numa rampa, à vontade
-  function launch(b, w, power = 1) { b.grounded = false; b.air = 0; b.spin = b.flip = b.Lf = b.Ls = 0; b.sumSpin = b.sumFlip = 0; b.ball = b.wrap = b.grab = 0; b.power = b.boost > 0 ? Math.max(power, b.power) : power; b.boost = power > 1 ? 0.3 : 0; b.from.copy(b.p); stance(b, b.q); b.T = airtime(b, w); b.wild = b.power === 1 && !(b.kicker > 0); b.free = b.wild ? clamp((b.T - 0.9) / 0.5, 0.08, 1) : clamp((b.T - 0.3) / 0.4, 0.1, 1); b.keep = b.wild ? b.press : 0; b.stuck = b.wild && b.pressF; } // keep: quem só estava fazendo a curva quando o morro acabou não sai girando; é preciso soltar e apertar
+  function launch(b, w, power = 1) { b.grounded = false; b.air = 0; b.spin = b.flip = b.Lf = b.Ls = 0; b.sumSpin = b.sumFlip = 0; b.ball = b.wrap = b.grab = 0; b.power = b.boost > 0 ? Math.max(power, b.power) : power; b.boost = power > 1 ? 0.3 : 0; b.from.copy(b.p); stance(b, b.q); b.T = airtime(b, w); b.wild = b.power === 1 && !(b.kicker > 0); b.free = b.wild ? clamp((b.T - 0.9) / 0.5, 0.08, 1) : clamp((b.T - 0.3) / 0.4, 0.1, 1); b.keep = b.wild ? b.press : 0; } // keep: quem só estava fazendo a curva quando o morro acabou não sai girando; é preciso soltar e apertar
 
   // Giro no ar. O impulso (L) quase não muda depois da decolagem: encolhido o corpo gira rápido, aberto gira devagar.
   // Ao soltar o comando, o esquiador abre ou fecha o corpo na medida para chegar ao chão de pé.
@@ -47,8 +47,7 @@ const Ski = (() => {
     b.crouch += ((b.held ? 0.55 + 0.45 * b.charge : input.tuck * fast * 0.62) - b.crouch) * Math.min(dt * (b.held ? 11 : 6), 1); b.tuck += (input.tuck * fast - b.tuck) * Math.min(dt * 5, 1); b.brake += (input.brake - b.brake) * Math.min(dt * 10, 1);
     if (b.rail) return grind(b, input, dt, w);
 
-    b.press = Math.abs(input.steer) > 0.3 ? Math.sign(input.steer) : 0; b.pressF = input.pitch !== 0; // quem freava quando o chão acabou não dá mortal: precisa soltar e apertar
-    if (b.grounded && b.v.dot(n) > 0.9) { launch(b, w); b.p.y += 0.02; } // o chão sumiu na frente: ponta de rampa ou beira de penhasco
+    b.press = Math.abs(input.steer) > 0.3 ? Math.sign(input.steer) : 0; if (b.grounded && b.v.dot(n) > 0.9) { launch(b, w); b.p.y += 0.02; } // o chão sumiu na frente: ponta de rampa ou beira de penhasco
     if (b.grounded) {
       b.n.lerp(n, Math.min(dt * 26, 1)).normalize(); facing(b, f); s.crossVectors(b.n, f); // s aponta para a esquerda
       let vf = b.v.dot(f), vs = b.v.dot(s); const sp = Math.hypot(vf, vs); b.pivot = b.pivotWait > 0 ? (b.pivotWait -= dt, b.pivot) : b.pivot * (1 - Math.min(dt * 7, 1));
@@ -74,11 +73,11 @@ const Ski = (() => {
       stance(b, q); b.q.slerp(q, Math.min(dt * 22, 1));
     } else {
       b.air += dt; b.charge = Math.max(b.charge - dt * 2, 0); b.v.y -= G * dt; b.v.multiplyScalar(1 - 0.0016 * b.v.length() * dt); b.lean *= 1 - Math.min(dt * 5, 1); b.skid = 0; b.push = 0; b.turn = b.roll = b.load = b.hold = 0;
-      if (b.air > 0.55 && !b.wild) b.free = Math.min(b.free + dt * 3, 1); b.T -= dt; if ((b.beat = (b.beat || 0) + 1) % 5 === 0) b.T = airtime(b, w); let busyF, busyS; if (!b.pressF) b.stuck = false; const pitch = b.stuck ? 0 : input.pitch; if (b.keep && b.press !== b.keep) b.keep = 0; const turn = Math.abs(input.steer) > 0.3 && !b.keep && !(b.wild && b.T < 0.35) ? -input.steer : 0; // num morrinho, perto do chão ele para de girar e acerta os esquis
-      [b.Lf, b.ball, busyF] = rotate(b, b.Lf, b.sumFlip, b.ball, pitch, 3.7 * b.power, 2 * Math.PI, dt); [b.Ls, b.wrap, busyS] = rotate(b, b.Ls, b.sumSpin, b.wrap, turn, 2.7 * b.power * b.free, Math.PI, dt);
+      if (b.air > 0.55 && !b.wild) b.free = Math.min(b.free + dt * 3, 1); b.T -= dt; if ((b.beat = (b.beat || 0) + 1) % 5 === 0) b.T = airtime(b, w); let busyF, busyS; if (b.keep && b.press !== b.keep) b.keep = 0; const turn = Math.abs(input.steer) > 0.3 && !b.keep && !(b.wild && b.T < 0.35) ? -input.steer : 0; // num morrinho, perto do chão ele para de girar e acerta os esquis
+      [b.Lf, b.ball, busyF] = rotate(b, b.Lf, b.sumFlip, b.ball, input.pitch, 3.7 * b.power, 2 * Math.PI, dt); [b.Ls, b.wrap, busyS] = rotate(b, b.Ls, b.sumSpin, b.wrap, turn, 2.7 * b.power * b.free, Math.PI, dt);
       b.flip = b.Lf / (OPEN + (TIGHT - OPEN) * b.ball); b.spin = b.Ls / (OPEN + (TIGHT - OPEN) * b.wrap); const hold = input.jump && b.air > 0.16 && b.T > 0.3; b.grab = mix(b.grab, hold ? 1 : 0, 7, dt); if (hold && b.grab > 0.7) b.held2 = (b.held2 || 0) + dt;
       b.q.multiply(q.setFromAxisAngle(t.set(0, 1, 0), b.spin * dt)).multiply(q.setFromAxisAngle(t.set(1, 0, 0), -b.flip * dt)); b.sumSpin += b.spin * dt; b.sumFlip += b.flip * dt;
-      if (!pitch && !turn && !(busyF && Math.abs(b.Lf) > 0.5)) { // sem comando, o corpo procura a posição de pousar
+      if (!input.pitch && !turn && !(busyF && Math.abs(b.Lf) > 0.5)) { // sem comando, o corpo procura a posição de pousar
         const nose = f.set(0, 0, 1).applyQuaternion(b.q), up = s.copy(UP).applyQuaternion(b.q); let y = Math.atan2(nose.x, nose.z); if (up.y < 0) y += Math.PI; const go = Math.atan2(b.v.x, b.v.z), d = Math.atan2(Math.sin(go - y), Math.cos(go - y)); const near = Math.abs(b.sumSpin) > 1.8 ? 1.57 : 1.1, aim = busyS ? y : Math.abs(d) < near ? y + d : Math.abs(d) > Math.PI - near - 0.01 ? y + d - Math.PI * Math.sign(d) : y; const keep = b.yaw; b.yaw = aim; const keepN = t.copy(b.n); b.n.copy(n).lerp(UP, 0.35).normalize(); stance(b, q2); b.n.copy(keepN); b.yaw = keep; const gap = b.q.angleTo(q2); if (gap > 1e-3) b.q.slerp(q2, Math.min((gap < 1.25 ? 3.4 : 1.1) * dt / gap, 1));
       }
       const nose = f.set(0, 0, 1).applyQuaternion(b.q); if (Math.hypot(nose.x, nose.z) > 0.3) b.yaw = Math.atan2(nose.x, nose.z);

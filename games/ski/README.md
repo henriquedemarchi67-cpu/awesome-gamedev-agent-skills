@@ -33,7 +33,7 @@ Chegar devagar na estação de baixo de um teleférico leva ao topo.
 | `tools/rig_skier.py` | gera `web/models/skier.js` a partir do personagem em GLB: separa esquis e bastões, põe 16 ossos e faz três níveis de detalhe |
 | `tools/build_tracks.cjs` | gera `web/maps/alva-tracks.js`: bots descem a montanha e o rastro deles fica na neve |
 | `web/world.js` | alturas, pistas, rampas, obstáculos e sombra do sol; não desenha |
-| `web/physics.js` | o esquiador: borda, freio, patinada, salto, impulso de giro, pouso, corrimão e queda. Vale para o jogador e para os bots |
+| `web/physics.js` | o esquiador: curva que sai da inclinação e da força da borda, freio, patinada, salto, impulso de giro, pouso, corrimão e queda. Vale para o jogador e para os bots |
 | `web/skier.js` | o corpo: ossos, pernas que buscam a neve, bastões, queda solta e levantada |
 | `web/bots.js` | os outros esquiadores: só decidem o que apertar; física e corpo são os do jogador |
 | `web/terrain.js` | a neve: malha por distância, listras da máquina |
