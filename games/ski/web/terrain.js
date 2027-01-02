@@ -50,7 +50,9 @@ const makeTerrain = (world, L, renderer, scene, phone) => {
       float open = loose * (1.0 - 0.7 * worn) * (1.0 - smoothstep(0.35, 1.4, px)); if (open > 0.01) {
         float patchy = smoothstep(0.34, 0.62, texture2D(uNoise, P / 140.0).r), mid = 1.0 - smoothstep(0.25, 0.8, px); vec2 wd = vec2(0.82, 0.572), wp = vec2(dot(P, wd) / 26.0, dot(P, vec2(-wd.y, wd.x)) / 120.0) + (n1.rg - 0.5) * 0.05;
         float a = slopeOf(wp).x * 0.77, b2 = slopeOf(wp * vec2(3.1, 2.3)).x * 1.25; float rid = a * 2.1 + b2 * 1.1; rid = rid > 0.0 ? rid * 1.5 : rid * 0.8; tilt += wd * clamp(rid, -0.45, 0.75) * open * patchy * mid;
-        tilt += slopeOf(P / 88.0).xy * 1.5 * 1.9 * open; }
+        tilt += slopeOf(P / 88.0).xy * 1.5 * 1.9 * open;
+        // ondinhas nítidas do vento, em manchas: é o grão que dá escala e velocidade fora da pista
+        float ph = dot(P, wd) * 7.2 + n1.r * 34.0 + n2.r * 3.4, where = smoothstep(0.44, 0.60, texture2D(uNoise, P / 37.0 + 0.31).r + (n2.g - 0.5) * 0.16); tilt += wd * cos(ph + 0.55 * sin(ph)) * 0.26 * where * open * (1.0 - smoothstep(0.10, 0.26, px)); }
       vec3 n = normalize(vec3(B.x / B.y - tilt.x, 1.0, B.z / B.y - tilt.y));
 
       // pedra onde é íngreme
