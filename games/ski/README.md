@@ -22,6 +22,9 @@ Abra `web/index.html` por um servidor (`python3 -m http.server -d games/ski/web`
 Triplo mortal: pegue velocidade acelerando, segure o salto até a ponta de uma rampa grande, solte e segure S.
 Solte o comando na última meia volta e o esquiador abre o corpo para pousar.
 
+Nas ondulações das pistas o esqui sai do chão a partir de uns 70 km/h. Agachar ou frear segura na neve.
+Duas balizas laranja fora da pista marcam um salto natural.
+
 Passar pelo pórtico de uma pista começa a contar o tempo; o melhor de cada uma fica guardado no navegador.
 Chegar devagar na estação de baixo de um teleférico leva ao topo.
 

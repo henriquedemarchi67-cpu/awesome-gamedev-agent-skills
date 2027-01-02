@@ -15,7 +15,7 @@ const Ski = (() => {
   // quanto falta para tocar o chão
   function airtime(b, w) { let T = 0.06; while (T < 4.5 && b.p.y + b.v.y * T - G / 2 * T * T > w.height(b.p.x + b.v.x * T, b.p.z + b.v.z * T) - 0.03) T += T < 0.5 ? 0.05 : 0.1; return T; }
   // power: o impulso guardado no agachamento vira giro. free: num pulinho quase não se gira; numa rampa, à vontade
-  function launch(b, w, power = 1) { b.grounded = false; b.air = 0; b.spin = b.flip = b.Lf = b.Ls = 0; b.sumSpin = b.sumFlip = 0; b.ball = b.wrap = b.grab = 0; b.power = b.boost > 0 ? Math.max(power, b.power) : power; b.boost = power > 1 ? 0.3 : 0; b.from.copy(b.p); stance(b, b.q); b.T = airtime(b, w); b.wild = b.power === 1 && !(b.kicker > 0); b.free = b.wild ? clamp((b.T - 0.9) / 0.5, 0.08, 1) : clamp((b.T - 0.3) / 0.4, 0.1, 1); b.keep = b.wild ? b.press : 0; } // keep: quem só estava fazendo a curva quando o morro acabou não sai girando; é preciso soltar e apertar
+  function launch(b, w, power = 1) { b.grounded = false; b.float = 0; b.air = 0; b.spin = b.flip = b.Lf = b.Ls = 0; b.sumSpin = b.sumFlip = 0; b.ball = b.wrap = b.grab = 0; b.power = b.boost > 0 ? Math.max(power, b.power) : power; b.boost = power > 1 ? 0.3 : 0; b.from.copy(b.p); stance(b, b.q); b.T = airtime(b, w); b.wild = b.power === 1 && !(b.kicker > 0); b.free = b.wild ? clamp((b.T - 0.9) / 0.5, 0.08, 1) : clamp((b.T - 0.3) / 0.4, 0.1, 1); b.keep = b.wild ? b.press : 0; } // keep: quem só estava fazendo a curva quando o morro acabou não sai girando; é preciso soltar e apertar
 
   // Giro no ar. O impulso (L) quase não muda depois da decolagem: encolhido o corpo gira rápido, aberto gira devagar.
   // Ao soltar o comando, o esquiador abre ou fecha o corpo na medida para chegar ao chão de pé.
@@ -31,7 +31,7 @@ const Ski = (() => {
     const up = t.copy(UP).applyQuaternion(b.q).dot(b.n), flat = Math.hypot(b.v.x, b.v.z), nose = f.set(0, 0, 1).applyQuaternion(b.q); b.yaw = Math.atan2(nose.x, nose.z); if (up < 0) b.yaw += Math.PI;
     let off = flat > 5 ? Math.abs(Math.atan2(Math.sin(b.yaw - Math.atan2(b.v.x, b.v.z)), Math.cos(b.yaw - Math.atan2(b.v.x, b.v.z)))) : 0; const behind = off > Math.PI / 2; off = Math.min(off, Math.PI - off);
     const dist = Math.hypot(b.p.x - b.from.x, b.p.z - b.from.z), air = b.air; b.grounded = true; b.air = 0;
-    if (air > 0.25 && up < 0.42) return crash(b, up < 0 ? 'cabeça' : 'torto', 0.72); if (hard > 17.5) return crash(b, 'queda alta', 0.6); if (off > 1.12 && flat > 8) { if (air > 0.7) return crash(b, 'de lado', 0.7); b.yaw = Math.atan2(b.v.x, b.v.z); }
+    if (air > 0.25 && up < 0.42) return crash(b, up < 0 ? 'cabeça' : 'torto', 0.72); if (hard > 17.5 + 4.5 * (1 - w.onRun(b.p.x, b.p.z).groom)) return crash(b, 'queda alta', 0.6); if (off > 1.12 && flat > 8) { if (air > 0.7) return crash(b, 'de lado', 0.7); b.yaw = Math.atan2(b.v.x, b.v.z); }
     if (air > 0.18) b.events.push({ type: 'land', hard, air, dist, spin: b.sumSpin, flip: b.sumFlip, clean: up > 0.86 && off < 0.5, behind, grab: b.held2 || 0 }); b.held2 = 0;
     if (behind) { b.yaw += Math.PI; b.pivot = Math.PI; b.pivotWait = 0.55; stance(b, b.q); } // pousou de costas: segue assim um instante e vira de frente
     b.crouch = Math.max(b.crouch, clamp(hard / 9, 0, 1)); if (air > 0.3) b.wob = clamp((1 - up) * 1.5 + off * 0.5 + Math.max(hard - 8, 0) * 0.07, 0, 1); b.ball = b.wrap = b.grab = 0; b.sumSpin = b.sumFlip = 0;
@@ -93,7 +93,7 @@ const Ski = (() => {
       if (r.kind === 'jump') continue; const X = b.p.x - r.x, Z = b.p.z - r.z, a = X * r.dx + Z * r.dz, u = X * r.dz - Z * r.dx, top = r.y0 + (r.y1 - r.y0) * a / r.len, go = b.v.x * r.dx + b.v.z * r.dz;
       if (a > -0.4 && a < r.len - 0.5 && Math.abs(u) < (r.kind === 'box' ? 0.85 : 0.65) && go > 2.5 && b.p.y > top - 0.35 && b.p.y < top + 0.3) { if (b.grounded) launch(b, w); b.rail = r; b.grind = 0; b.events.push({ type: 'rail' }); return; }
     }
-    const vn = b.v.dot(n);
+    const vn = b.v.dot(n); if (b.grounded && !b.down) { b.float = Math.max((b.float || 0) + vn - G * n.y * dt, 0); b.rise = b.float > 0 ? (b.rise || 0) + b.float * dt : 0; if (b.rise > 0.32 + 0.25 * b.crouch + 0.6 * b.brake + 7 * clamp(0.94 - n.y, 0, 0.1) && !w.featsAt(b.p.x, b.p.z).length) { b.v.addScaledVector(n, 0.5 - vn); b.p.y = y + 0.06; b.float = 0; return launch(b, w); } } // na crista o chão foge mais rápido que a queda: as pernas absorvem até um ponto (agachado, freando ou na parede, mais) e depois o esqui solta
     if (gap <= 0.02) { b.p.y = y; if (vn < 0) b.v.addScaledVector(n, -vn); if (!b.grounded && !b.down && vn < 0.2) { b.n.copy(n); land(b, w, -vn); } }
     else if (b.grounded && !b.down) { if (gap < 0.06 + 0.003 * b.v.length() && vn < 0.55) { b.p.y = y; if (vn > 0) b.v.addScaledVector(n, -vn); } else if (gap > 0.05) launch(b, w); }
   }

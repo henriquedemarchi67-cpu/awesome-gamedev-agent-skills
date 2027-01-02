@@ -38,6 +38,9 @@ const makeWorld = async map => {
   const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return lerp(lerp(hash(i, j), hash(i + 1, j), u), lerp(hash(i, j + 1), hash(i + 1, j + 1), u), v) * 2 - 1; };
   // salto natural: uma crista de neve que sobe devagar e acaba de repente; l = { x, z, yaw, h, w }
   const lip = (l, x, z) => { const X = x - l.x, Z = z - l.z, sn = Math.sin(l.yaw), cs = Math.cos(l.yaw), t = X * sn + Z * cs, u = Math.abs(X * cs - Z * sn), run = 7 + l.h * 4; if (t < -run || t > 5 || u > l.w + 5) return 0; return l.h * (t < 0 ? Math.pow(1 + t / run, 1.9) : 1 - smooth(0, 5, t)) * (1 - smooth(l.w - 2, l.w + 5, u)); }, lips = (map.lips || []).map(([x, z, yaw, h, w]) => ({ x, z, yaw, h, w }));
+  // ondulações da pista: grupos de três lombadas compridas, só em trecho reto, com queda e longe dos saltos; rápido, tiram o peso do corpo
+  const rollers = []; for (const r of runs) { const tall = { verde: 0.45, azul: 0.68, vermelha: 0.85, preta: 0.85 }[r.colour]; if (!tall || r.id === 'garganta') continue; const at = (x, z) => h1[clamp(Math.round(z / map.cell), 0, n - 1) * n + clamp(Math.round(x / map.cell), 0, n - 1)];
+    for (let s = 170; s < r.length - 220;) { const a = r.at(s), b = r.at(s + 48), c = r.at(s + 96), drop = (at(a.x, a.z) - at(c.x, c.z)) / 96, half1 = (at(a.x, a.z) - at(b.x, b.z)) / 48, fine = drop > 0.13 && drop < 0.42 && Math.abs(half1 - drop) < 0.07 && a.dx * c.dx + a.dz * c.dz > 0.9 && !map.feats.some(f => Math.hypot(f.x - b.x, f.z - b.z) < 110) && !runs.some(o => o !== r && o.x.some((x, i) => Math.hypot(x - b.x, o.z[i] - b.z) < 62 + o.half)); if (fine) { rollers.push({ r, s, h: tall }); s += 290; } else s += 24; } }
   const bumpy = runs.findIndex(r => r.id === 'garganta');
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const q = (Math.min(j + 1 >> 1, n - 1)) * n + Math.min(i + 1 >> 1, n - 1), g = groom[q], x = i * CELL, z = j * CELL;
@@ -47,6 +50,8 @@ const makeWorld = async map => {
   }
   await pause();
 
+  for (const o of rollers) { const P = []; for (let s = -4; s <= 82; s += 4) P.push(o.r.at(o.s + s)); const R = o.r.half + 8, lo = k => Math.min(...P.map(p => p[k])) - R, hi = k => Math.max(...P.map(p => p[k])) + R;
+    for (let j = Math.floor(lo('z') / CELL); j <= hi('z') / CELL; j++) for (let i = Math.floor(lo('x') / CELL); i <= hi('x') / CELL; i++) { const x = i * CELL, z = j * CELL; let best = 1e9, s = 0, u = 0; P.forEach((p, k) => { const X = x - p.x, Z = z - p.z, t = X * p.dx + Z * p.dz, d = X * X + Z * Z; if (d < best) { best = d; s = k * 4 - 4 + t; u = Math.abs(X * p.dz - Z * p.dx); } }); if (s > 0 && s < 78 && u < R) H[j * N + i] += o.h * 0.5 * (1 - Math.cos(s / 26 * 6.28319)) * (1 - smooth(o.r.half, R, u)); } }
   for (const l of lips) for (let j = Math.floor((l.z - 24) / CELL); j <= (l.z + 24) / CELL; j++) for (let i = Math.floor((l.x - 24) / CELL); i <= (l.x + 24) / CELL; i++) H[j * N + i] += lip(l, i * CELL, j * CELL);
 
   // ---------------------------------------------------------------- saltos, caixas e corrimãos: formas somadas ao chão
@@ -98,6 +103,6 @@ const makeWorld = async map => {
   const len = 1 / Math.hypot(sun.x, sun.z), ux = -sun.x * len, uz = -sun.z * len, reach = Math.hypot(sun.x, sun.z) / sun.y;
   for (const t of trees) { const tall = 9 * t.size, steps = Math.ceil(tall * 2.2 / 1.2); for (let s = 0; s <= steps; s++) { const d = s * 1.2, x = t.x + ux * d, z = t.z + uz * d, top = t.y + tall - d / reach, y = H[clamp(Math.round(z / CELL), 0, N - 1) * N + clamp(Math.round(x / CELL), 0, N - 1)]; if (top < y) break; const r = (1.35 * t.size) * clamp((top - y) / tall, 0.1, 1) + 0.5, R = Math.ceil(r / CELL); for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const i = Math.round(x / CELL) + a, j = Math.round(z / CELL) + b; if (i < 0 || j < 0 || i >= N || j >= N) continue; const g = Math.hypot(i * CELL - x, j * CELL - z), v = 255 - 205 * (1 - smooth(r * 0.55, r + 0.9, g)), q = (j * N + i) * 4 + 3; if (v < look[q]) look[q] = v; } } }
 
-  return { name: map.name, size, N, CELL, H, n, cell: map.cell, lat, groom, owner, look, lip, lips, sun, runs, feats, shape, lifts, houses, cats, trees, rocks, ground, height, normal, onRun, near, featsAt, noise, start: map.start, low: map.low, high: map.high, clamp, lerp, smooth };
+  return { name: map.name, size, N, CELL, H, n, cell: map.cell, lat, groom, owner, look, lip, lips, rollers, sun, runs, feats, shape, lifts, houses, cats, trees, rocks, ground, height, normal, onRun, near, featsAt, noise, start: map.start, low: map.low, high: map.high, clamp, lerp, smooth };
 };
 if (typeof module !== 'undefined') module.exports = makeWorld;
