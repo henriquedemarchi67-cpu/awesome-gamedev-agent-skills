@@ -5,7 +5,7 @@ const makeLight = (world, renderer) => {
     const vec3 SUN = ${v3([S.x, S.y, S.z])};
     vec3 skyColor(vec3 d){ float h = max(d.y, 0.0), s = max(dot(d, SUN), 0.0); vec3 c = mix(vec3(0.80,0.72,0.74), vec3(0.30,0.43,0.66), 1.0 - exp(-h * 2.6)); return c + vec3(1.0,0.62,0.36) * (pow(s, 5.0) * 0.26 + pow(s, 48.0) * 0.5); }
     vec3 mist(vec3 c, vec3 eye, vec3 p){ vec3 d = p - eye; float l = length(d); d /= l; float low = exp(-max(min(p.y, eye.y) - 40.0, 0.0) * 0.0035); float f = 1.0 - exp(-l * (0.00016 + 0.00030 * low)); return mix(c, skyColor(vec3(d.x, max(d.y, 0.0) * 0.6 + 0.02, d.z)), f); }`;
-  const SUNLIGHT = [1.72, 1.27, 0.98], AMBIENT = [0.215, 0.268, 0.415];
+  const SUNLIGHT = [1.90, 1.32, 0.90], AMBIENT = [0.150, 0.210, 0.375];
 
   const tex = (data, w, format, type, o) => Object.assign(new THREE.DataTexture(data, w, w, format, type), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true }, o);
   const look = tex(world.look, world.N, THREE.RGBAFormat, THREE.UnsignedByteType, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
