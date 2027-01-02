@@ -2,7 +2,7 @@
 const Ski = (() => {
   const G = 9.8, V = () => new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), clamp = THREE.MathUtils.clamp;
   const n = V(), f = V(), s = V(), t = V(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m4 = new THREE.Matrix4();
-  const body = (x, y, z, yaw) => ({ p: new THREE.Vector3(x, y, z), v: V(), q: new THREE.Quaternion().setFromAxisAngle(UP, yaw), yaw, n: V().set(0, 1, 0), grounded: true, air: 0, lean: 0, crouch: 0, charge: 0, held: false, skid: 0, brake: 0, tuck: 0, spin: 0, flip: 0, sumSpin: 0, sumFlip: 0, from: V(), rail: null, grind: 0, pivot: 0, pivotWait: 0, down: 0, ball: 0, wrap: 0, Lf: 0, Ls: 0, power: 1, T: 0, stride: 0, push: 0, turn: 0, wob: 0, grab: 0, free: 1, boost: 0, kicker: 0, wild: false, keep: 0, press: 0, tumble: V(), speed: 0, events: [], powder: 0, ramp: false });
+  const body = (x, y, z, yaw) => ({ p: new THREE.Vector3(x, y, z), v: V(), q: new THREE.Quaternion().setFromAxisAngle(UP, yaw), yaw, n: V().set(0, 1, 0), grounded: true, air: 0, lean: 0, crouch: 0, charge: 0, held: false, skid: 0, brake: 0, tuck: 0, spin: 0, flip: 0, sumSpin: 0, sumFlip: 0, from: V(), rail: null, grind: 0, pivot: 0, pivotWait: 0, down: 0, ball: 0, wrap: 0, Lf: 0, Ls: 0, power: 1, T: 0, stride: 0, push: 0, turn: 0, roll: 0, load: 0, hold: 0, wob: 0, grab: 0, free: 1, boost: 0, kicker: 0, wild: false, keep: 0, press: 0, tumble: V(), speed: 0, events: [], powder: 0, ramp: false });
 
   // frente do esqui no plano do chão
   const facing = (b, o) => { o.set(Math.sin(b.yaw), 0, Math.cos(b.yaw)); return o.addScaledVector(b.n, -o.dot(b.n)).normalize(); };
@@ -15,7 +15,7 @@ const Ski = (() => {
   // quanto falta para tocar o chão
   function airtime(b, w) { let T = 0.06; while (T < 4.5 && b.p.y + b.v.y * T - G / 2 * T * T > w.height(b.p.x + b.v.x * T, b.p.z + b.v.z * T) - 0.03) T += T < 0.5 ? 0.05 : 0.1; return T; }
   // power: o impulso guardado no agachamento vira giro. free: num pulinho quase não se gira; numa rampa, à vontade
-  function launch(b, w, power = 1) { b.grounded = false; b.air = 0; b.spin = b.flip = b.Lf = b.Ls = 0; b.sumSpin = b.sumFlip = 0; b.ball = b.wrap = b.grab = 0; b.power = b.boost > 0 ? Math.max(power, b.power) : power; b.boost = power > 1 ? 0.3 : 0; b.from.copy(b.p); stance(b, b.q); b.T = airtime(b, w); b.wild = b.power === 1 && !(b.kicker > 0); b.free = b.wild ? clamp((b.T - 0.9) / 0.5, 0.08, 1) : clamp((b.T - 0.3) / 0.4, 0.1, 1); b.keep = b.wild ? b.press : 0; } // keep: quem só estava fazendo a curva quando o morro acabou não sai girando; é preciso soltar e apertar
+  function launch(b, w, power = 1) { b.grounded = false; b.air = 0; b.spin = b.flip = b.Lf = b.Ls = 0; b.sumSpin = b.sumFlip = 0; b.ball = b.wrap = b.grab = 0; b.power = b.boost > 0 ? Math.max(power, b.power) : power; b.boost = power > 1 ? 0.3 : 0; b.from.copy(b.p); stance(b, b.q); b.T = airtime(b, w); b.wild = b.power === 1 && !(b.kicker > 0); b.free = b.wild ? clamp((b.T - 0.9) / 0.5, 0.08, 1) : clamp((b.T - 0.3) / 0.4, 0.1, 1); b.keep = b.wild ? b.press : 0; b.stuck = b.wild && b.pressF; } // keep: quem só estava fazendo a curva quando o morro acabou não sai girando; é preciso soltar e apertar
 
   // Giro no ar. O impulso (L) quase não muda depois da decolagem: encolhido o corpo gira rápido, aberto gira devagar.
   // Ao soltar o comando, o esquiador abre ou fecha o corpo na medida para chegar ao chão de pé.
@@ -47,31 +47,38 @@ const Ski = (() => {
     b.crouch += ((b.held ? 0.55 + 0.45 * b.charge : input.tuck * fast * 0.62) - b.crouch) * Math.min(dt * (b.held ? 11 : 6), 1); b.tuck += (input.tuck * fast - b.tuck) * Math.min(dt * 5, 1); b.brake += (input.brake - b.brake) * Math.min(dt * 10, 1);
     if (b.rail) return grind(b, input, dt, w);
 
-    b.press = Math.abs(input.steer) > 0.3 ? Math.sign(input.steer) : 0; if (b.grounded && b.v.dot(n) > 0.9) { launch(b, w); b.p.y += 0.02; } // o chão sumiu na frente: ponta de rampa ou beira de penhasco
+    b.press = Math.abs(input.steer) > 0.3 ? Math.sign(input.steer) : 0; b.pressF = input.pitch !== 0; // quem freava quando o chão acabou não dá mortal: precisa soltar e apertar
+    if (b.grounded && b.v.dot(n) > 0.9) { launch(b, w); b.p.y += 0.02; } // o chão sumiu na frente: ponta de rampa ou beira de penhasco
     if (b.grounded) {
       b.n.lerp(n, Math.min(dt * 26, 1)).normalize(); facing(b, f); s.crossVectors(b.n, f); // s aponta para a esquerda
       let vf = b.v.dot(f), vs = b.v.dot(s); const sp = Math.hypot(vf, vs); b.pivot = b.pivotWait > 0 ? (b.pivotWait -= dt, b.pivot) : b.pivot * (1 - Math.min(dt * 7, 1));
       const on = w.onRun(b.p.x, b.p.z); b.powder += (1 - on.groom - b.powder) * Math.min(dt * 5, 1);
       // vira
-      const want = -input.steer * (sp < 2 ? 2.5 : 2.55 / (1 + sp / 20)) * (1 + 0.45 * b.brake) * (1 - 0.3 * b.tuck); b.turn = (b.turn || 0) + (want - (b.turn || 0)) * Math.min(dt * 7.5, 1); b.yaw += b.turn * dt; b.lean += (clamp(b.turn * sp * 0.058, -0.95, 0.95) - b.lean) * Math.min(dt * 9, 1);
+      // Vira inclinando. O esqui deitado na borda corta a neve sem derrapar, e o raio sai da força que a borda aguenta (v²/r = a):
+      // devagar vira curto, rápido faz curva longa. Segurar fecha a curva aos poucos; frear junto solta a traseira e derrapa.
+      const side = Math.abs(input.steer) > 0.3 ? Math.sign(input.steer) : 0; b.hold = side && side * b.turn <= 0.05 ? Math.min(b.hold + dt, 2) : 0; const bite = G * (1.62 - 0.34 * b.powder) * (1 + 0.16 * clamp((b.hold - 0.5) / 0.9, 0, 1));
+      const want = -input.steer * Math.min(2.15, bite / Math.max(sp, 1)) * (1 + 0.6 * b.brake) * (1 - 0.3 * b.tuck), w0 = 13 - 3 * clamp(sp / 30, 0, 1); b.roll += ((want - b.turn) * w0 * w0 - 1.9 * w0 * b.roll) * dt; b.turn += b.roll * dt; b.yaw += b.turn * dt;
+      const was = b.lean; b.lean += (clamp((b.turn + b.roll * 0.05) * sp * 0.058, -1, 1) - b.lean) * Math.min(dt * 16, 1); // o corpo cai para dentro um instante antes de o esqui virar
+      if (was * b.lean < 0 && b.load > 0.7 && b.skid < 2.5 && !input.brake) { const k = Math.min(b.load, 1.7) * Math.max(1 - sp / 34, 0); b.v.addScaledVector(f, 0.75 * k); b.events.push({ type: 'snap', k: b.load }); b.load *= 0.4; } // trocou de borda limpo: o esqui dobrado devolve a força
+      b.load += (Math.abs(b.turn) * sp / G - b.load) * Math.min(dt * 5, 1);
       facing(b, f); s.crossVectors(b.n, f); vf = b.v.dot(f); vs = b.v.dot(s);
       // a lateral do esqui agarra: parte da velocidade de lado vira velocidade para a frente, como numa curva de borda
-      const grip = (17 - 4 * b.powder) * (1 - 0.35 * b.brake), cut = clamp(vs * Math.min(dt * 9, 1), -grip * dt, grip * dt), left = vs - cut, keep = vf < 0 ? Math.min(vf + 7 * dt, 0) : Math.sqrt(Math.max(vf * vf + (vs * vs - left * left) * (0.9 - 0.5 * b.brake), 0)); b.skid = Math.abs(left);
+      const grip = (19.5 - 4 * b.powder) * (1 - 0.4 * b.brake), cut = clamp(vs * Math.min(dt * (18 - 9 * b.brake - 6 * b.powder), 1), -grip * dt, grip * dt), left = vs - cut, keep = vf < 0 ? Math.min(vf + 7 * dt, 0) : Math.sqrt(Math.max(vf * vf + (vs * vs - left * left) * (0.9 - 0.5 * b.brake), 0)); b.skid = Math.abs(left);
       vf = keep; b.v.copy(f).multiplyScalar(vf).addScaledVector(s, left);
       // gravidade na encosta, atrito, ar e freio
-      b.v.addScaledVector(t.set(0, -G, 0).addScaledVector(b.n, G * b.n.y), dt); const now = b.v.length(), drag = 0.0052 - 0.0021 * b.tuck + 0.0016 * b.powder; let slow = 0.3 + 0.28 * b.powder + drag * now * now + b.brake * (7.5 + now * 0.16) + Math.min(b.skid, 8) * 0.26; if (now > 1e-4) b.v.multiplyScalar(Math.max(1 - slow * dt / now, 0));
+      b.v.addScaledVector(t.set(0, -G, 0).addScaledVector(b.n, G * b.n.y), dt); const now = b.v.length(), drag = 0.0052 - 0.0021 * b.tuck + 0.0016 * b.powder; let slow = 0.3 + b.powder * (0.55 - 0.35 * clamp(now / 16, 0, 1)) + 0.16 * b.load + drag * now * now + b.brake * (7.5 + now * 0.16) + Math.min(b.skid, 8) * 0.26; if (now > 1e-4) b.v.multiplyScalar(Math.max(1 - slow * dt / now, 0));
       // patinada: um empurrão por perna; segurando acelerar ela vai mais longe e mais forte
       const top = input.tuck ? 11.5 : 6.5, kick = 0.55 + 0.9 * Math.abs(Math.sin(b.stride)); if (now < top && !input.brake && !b.held) { b.v.addScaledVector(f, (input.tuck ? 5.4 * (1 - now / 13) : 2.6 - now * 0.36) * (1 + Math.max(f.y, 0) * 7) * kick * dt); b.push = Math.min(b.push + dt * 3, 1); } else b.push = Math.max(b.push - dt * 3, 0);
       b.stride = b.push > 0 ? b.stride + dt * (3.6 + now * 0.16) : 0; if (input.tuck && now >= 9) b.v.addScaledVector(f, 1.5 * input.tuck * Math.max(1 - now / 36, 0) * (1 - Math.min(b.skid * 0.3, 1)) * dt);
       if (!b.held && b.charge > 0) { const pop = 2.3 + 2.5 * b.charge; b.v.addScaledVector(b.n, pop); const c = b.charge; b.charge = 0; b.events.push({ type: 'jump' }); launch(b, w, 1 + 0.38 * c); b.p.y += 0.05; }
       stance(b, q); b.q.slerp(q, Math.min(dt * 22, 1));
     } else {
-      b.air += dt; b.charge = Math.max(b.charge - dt * 2, 0); b.v.y -= G * dt; b.v.multiplyScalar(1 - 0.0016 * b.v.length() * dt); b.lean *= 1 - Math.min(dt * 5, 1); b.skid = 0; b.push = 0;
-      if (b.air > 0.55 && !b.wild) b.free = Math.min(b.free + dt * 3, 1); b.T -= dt; if ((b.beat = (b.beat || 0) + 1) % 5 === 0) b.T = airtime(b, w); let busyF, busyS; if (b.keep && b.press !== b.keep) b.keep = 0; const turn = Math.abs(input.steer) > 0.3 && !b.keep && !(b.wild && b.T < 0.35) ? -input.steer : 0; // num morrinho, perto do chão ele para de girar e acerta os esquis
-      [b.Lf, b.ball, busyF] = rotate(b, b.Lf, b.sumFlip, b.ball, input.pitch, 3.7 * b.power, 2 * Math.PI, dt); [b.Ls, b.wrap, busyS] = rotate(b, b.Ls, b.sumSpin, b.wrap, turn, 2.7 * b.power * b.free, Math.PI, dt);
+      b.air += dt; b.charge = Math.max(b.charge - dt * 2, 0); b.v.y -= G * dt; b.v.multiplyScalar(1 - 0.0016 * b.v.length() * dt); b.lean *= 1 - Math.min(dt * 5, 1); b.skid = 0; b.push = 0; b.turn = b.roll = b.load = b.hold = 0;
+      if (b.air > 0.55 && !b.wild) b.free = Math.min(b.free + dt * 3, 1); b.T -= dt; if ((b.beat = (b.beat || 0) + 1) % 5 === 0) b.T = airtime(b, w); let busyF, busyS; if (!b.pressF) b.stuck = false; const pitch = b.stuck ? 0 : input.pitch; if (b.keep && b.press !== b.keep) b.keep = 0; const turn = Math.abs(input.steer) > 0.3 && !b.keep && !(b.wild && b.T < 0.35) ? -input.steer : 0; // num morrinho, perto do chão ele para de girar e acerta os esquis
+      [b.Lf, b.ball, busyF] = rotate(b, b.Lf, b.sumFlip, b.ball, pitch, 3.7 * b.power, 2 * Math.PI, dt); [b.Ls, b.wrap, busyS] = rotate(b, b.Ls, b.sumSpin, b.wrap, turn, 2.7 * b.power * b.free, Math.PI, dt);
       b.flip = b.Lf / (OPEN + (TIGHT - OPEN) * b.ball); b.spin = b.Ls / (OPEN + (TIGHT - OPEN) * b.wrap); const hold = input.jump && b.air > 0.16 && b.T > 0.3; b.grab = mix(b.grab, hold ? 1 : 0, 7, dt); if (hold && b.grab > 0.7) b.held2 = (b.held2 || 0) + dt;
       b.q.multiply(q.setFromAxisAngle(t.set(0, 1, 0), b.spin * dt)).multiply(q.setFromAxisAngle(t.set(1, 0, 0), -b.flip * dt)); b.sumSpin += b.spin * dt; b.sumFlip += b.flip * dt;
-      if (!input.pitch && !turn && !(busyF && Math.abs(b.Lf) > 0.5)) { // sem comando, o corpo procura a posição de pousar
+      if (!pitch && !turn && !(busyF && Math.abs(b.Lf) > 0.5)) { // sem comando, o corpo procura a posição de pousar
         const nose = f.set(0, 0, 1).applyQuaternion(b.q), up = s.copy(UP).applyQuaternion(b.q); let y = Math.atan2(nose.x, nose.z); if (up.y < 0) y += Math.PI; const go = Math.atan2(b.v.x, b.v.z), d = Math.atan2(Math.sin(go - y), Math.cos(go - y)); const near = Math.abs(b.sumSpin) > 1.8 ? 1.57 : 1.1, aim = busyS ? y : Math.abs(d) < near ? y + d : Math.abs(d) > Math.PI - near - 0.01 ? y + d - Math.PI * Math.sign(d) : y; const keep = b.yaw; b.yaw = aim; const keepN = t.copy(b.n); b.n.copy(n).lerp(UP, 0.35).normalize(); stance(b, q2); b.n.copy(keepN); b.yaw = keep; const gap = b.q.angleTo(q2); if (gap > 1e-3) b.q.slerp(q2, Math.min((gap < 1.25 ? 3.4 : 1.1) * dt / gap, 1));
       }
       const nose = f.set(0, 0, 1).applyQuaternion(b.q); if (Math.hypot(nose.x, nose.z) > 0.3) b.yaw = Math.atan2(nose.x, nose.z);
@@ -108,7 +115,7 @@ const Ski = (() => {
     b.down += dt; b.v.y -= G * dt; b.p.addScaledVector(b.v, dt); const y = w.height(b.p.x, b.p.z) + 0.25; w.normal(b.p.x, b.p.z, n); if (b.p.y < y) { b.p.y = y; const vn = b.v.dot(n); if (vn < 0) b.v.addScaledVector(n, -vn * (b.down < 0.9 ? 1.28 : 1)); const now = b.v.length(); b.v.multiplyScalar(Math.max(1 - (5.2 + now * 0.16) * dt / Math.max(now, 0.01), 0)); b.tumble.multiplyScalar(1 - Math.min(dt * 1.5, 1)); b.skid = now; b.touch = true; } else b.touch = false;
     const l = b.tumble.length(); if (l > 0.01) b.q.premultiply(q.setFromAxisAngle(t.copy(b.tumble).multiplyScalar(1 / l), l * dt)); bump(b, w); b.speed = b.v.length(); if (b.down > 1.3 && b.speed < 2.5 || b.down > 3.2) b.events.push({ type: 'rest' });
   }
-  function stand(b, w) { const go = b.speed > 2 ? Math.atan2(b.v.x, b.v.z) : (w.normal(b.p.x, b.p.z, n), Math.atan2(n.x, n.z)); b.down = 0; b.ball = b.wrap = b.Lf = b.Ls = b.wob = b.grab = b.push = b.stride = 0; b.yaw = go; b.p.y = w.height(b.p.x, b.p.z); w.normal(b.p.x, b.p.z, b.n); b.v.set(0, 0, 0); b.grounded = true; b.rail = null; b.air = b.charge = b.crouch = b.turn = b.lean = b.spin = b.flip = b.sumSpin = b.sumFlip = 0; b.pivot = 0; stance(b, b.q); }
+  function stand(b, w) { const go = b.speed > 2 ? Math.atan2(b.v.x, b.v.z) : (w.normal(b.p.x, b.p.z, n), Math.atan2(n.x, n.z)); b.down = 0; b.ball = b.wrap = b.Lf = b.Ls = b.wob = b.grab = b.push = b.stride = 0; b.yaw = go; b.p.y = w.height(b.p.x, b.p.z); w.normal(b.p.x, b.p.z, b.n); b.v.set(0, 0, 0); b.grounded = true; b.rail = null; b.air = b.charge = b.crouch = b.roll = b.load = b.hold = b.turn = b.lean = b.spin = b.flip = b.sumSpin = b.sumFlip = 0; b.pivot = 0; stance(b, b.q); }
   return { body, step, stand, crash, stance, facing };
 })();
 if (typeof module !== 'undefined') module.exports = Ski;

@@ -40,6 +40,7 @@ const makeWorld = async map => {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const q = (Math.min(j + 1 >> 1, n - 1)) * n + Math.min(i + 1 >> 1, n - 1), g = groom[q], x = i * CELL, z = j * CELL;
     if (g < 0.98) H[j * N + i] += (1 - g) * (0.34 * noise(x / 13 + z / 40, z / 22) + 0.16 * noise(x / 5.5, z / 7.5));
+    const wide = owner[q] < 0 ? 1 : smooth(runs[owner[q]].half - 1, runs[owner[q]].half + 9, Math.abs(lat[q])); if (wide > 0) H[j * N + i] += wide * (0.95 * noise(x / 33 + z / 90, z / 38 + 7) + 0.30 * noise(x / 17, z / 19 + 3)); // ondulação larga da neve funda: dá ritmo à descida
     if (owner[q] === bumpy) { const u = lat[q], m = smooth(560, 640, z) * (1 - smooth(1040, 1120, z)) * (1 - smooth(6, 9, Math.abs(u))); if (m) H[j * N + i] += m * 0.34 * (Math.cos(z * 0.9) * Math.cos(x * 0.9 + 0.6 * noise(x / 20, z / 20))); } // montinhos da preta
   }
   await pause();

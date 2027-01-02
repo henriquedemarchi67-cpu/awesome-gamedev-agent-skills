@@ -5,7 +5,7 @@ const makeLight = (world, renderer) => {
     const vec3 SUN = ${v3([S.x, S.y, S.z])};
     vec3 skyColor(vec3 d){ float h = max(d.y, 0.0), s = max(dot(d, SUN), 0.0); vec3 c = mix(vec3(0.80,0.72,0.74), vec3(0.30,0.43,0.66), 1.0 - exp(-h * 2.6)); return c + vec3(1.0,0.62,0.36) * (pow(s, 5.0) * 0.26 + pow(s, 48.0) * 0.5); }
     vec3 mist(vec3 c, vec3 eye, vec3 p){ vec3 d = p - eye; float l = length(d); d /= l; float low = exp(-max(min(p.y, eye.y) - 40.0, 0.0) * 0.0035); float f = 1.0 - exp(-l * (0.00016 + 0.00030 * low)); return mix(c, skyColor(vec3(d.x, max(d.y, 0.0) * 0.6 + 0.02, d.z)), f); }`;
-  const SUNLIGHT = [1.98, 1.36, 1.12], AMBIENT = [0.25, 0.325, 0.62];
+  const SUNLIGHT = [1.72, 1.27, 0.98], AMBIENT = [0.215, 0.268, 0.415];
 
   const tex = (data, w, format, type, o) => Object.assign(new THREE.DataTexture(data, w, w, format, type), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true }, o);
   const look = tex(world.look, world.N, THREE.RGBAFormat, THREE.UnsignedByteType, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()) });
@@ -17,7 +17,10 @@ const makeLight = (world, renderer) => {
     return tex(d, n, THREE.RGBAFormat, THREE.UnsignedByteType, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 });
   })();
 
-  const shared = { uLook: { value: look }, uNoise: { value: noise }, uSize: { value: world.size }, uFocus: { value: new THREE.Vector3() }, uSkier: { value: new THREE.Vector3() }, uNear: { value: 150 }, uTime: { value: 0 } };
+  // inclinação já pronta do ruído (RG: ondas largas, BA: grão fino), para o chão ler uma vez em vez de quatro
+  const slope = (() => { const n = 512, d = noise.image.data, o = new Uint8Array(n * n * 4), k = 7, at = (i, j, c) => d[((j & 511) * n + (i & 511)) * 4 + c]; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = (j * n + i) * 4; for (const c of [0, 1]) { o[q + c * 2] = Math.min(Math.max(127.5 + (at(i + k, j, c) - at(i - k, j, c)) * 0.75, 0), 255); o[q + c * 2 + 1] = Math.min(Math.max(127.5 + (at(i, j + k, c) - at(i, j - k, c)) * 0.75, 0), 255); } } return tex(o, n, THREE.RGBAFormat, THREE.UnsignedByteType, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4 }); })();
+
+  const shared = { uSlope: { value: slope }, uLook: { value: look }, uNoise: { value: noise }, uSize: { value: world.size }, uFocus: { value: new THREE.Vector3() }, uSkier: { value: new THREE.Vector3() }, uNear: { value: 150 }, uTime: { value: 0 } };
   // materiais prontos do three ganham a mesma neblina e a sombra que os morros fazem
   const lit = (mat, { far = false, fade = false, sway = false } = {}) => {
     mat.fog = false; mat.onBeforeCompile = sh => {
@@ -54,7 +57,7 @@ const makeLight = (world, renderer) => {
   // haste entre dois pontos
   const between = (a, b, r, n = 6, r2 = r) => { const d = new THREE.Vector3().subVectors(b, a), g = rod(r, d.length(), n, r2); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); const c = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5); g.translate(c.x, c.y, c.z); return g; };
 
-  const sun = new THREE.DirectionalLight(new THREE.Color(...SUNLIGHT), Math.PI), sky = new THREE.HemisphereLight(new THREE.Color(0.31, 0.39, 0.70), new THREE.Color(0.42, 0.37, 0.48), Math.PI);
+  const sun = new THREE.DirectionalLight(new THREE.Color(...SUNLIGHT), Math.PI), sky = new THREE.HemisphereLight(new THREE.Color(0.30, 0.37, 0.60), new THREE.Color(0.42, 0.37, 0.44), Math.PI);
   sun.castShadow = true; Object.assign(sun.shadow, { bias: -0.0005, normalBias: 0.04, radius: 2.2 }); const cam = sun.shadow.camera; cam.left = cam.bottom = -58; cam.right = cam.top = 58; cam.near = 1; cam.far = 420; sun.shadow.mapSize.set(2048, 2048);
   const snap = new THREE.Vector3(), right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), sunDir).normalize(), up = new THREE.Vector3().crossVectors(sunDir, right);
   const follow = p => { const t = 116 / sun.shadow.mapSize.x, a = Math.round(p.dot(right) / t) * t, b = Math.round(p.dot(up) / t) * t; snap.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(sunDir, p.dot(sunDir)); sun.target.position.copy(snap); sun.position.copy(snap).addScaledVector(sunDir, 210); sun.target.updateMatrixWorld(); shared.uFocus.value.copy(p); };

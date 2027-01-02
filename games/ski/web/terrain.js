@@ -26,9 +26,10 @@ const makeTerrain = (world, L, renderer, scene, phone) => {
     #include <shadowmap_pars_fragment>
     #include <shadowmask_pars_fragment>
     varying vec3 vAt; ${patch ? 'varying vec3 vN; varying vec2 vF;' : ''}
-    uniform sampler2D uLook, uNoise, uRun; uniform vec3 uFocus; uniform float uSize, uTime;
+    uniform sampler2D uLook, uNoise, uSlope, uRun; uniform vec3 uFocus, uSkier; uniform float uSize, uTime;
     ${L.SKY}
     ${tracks.GLSL}
+    vec4 slopeOf(vec2 p){ return (texture2D(uSlope, p) - 0.5) * 1.3333; }
     void main(){
       vec2 P = vAt.xz; vec4 look = texture2D(uLook, P / uSize); float far = distance(cameraPosition, vAt), px = length(fwidth(P));
       vec3 B = vec3(look.r * 2.0 - 1.0, 0.0, look.g * 2.0 - 1.0); B.y = sqrt(max(1.0 - dot(B.xz, B.xz), 0.02)); ${patch ? 'if (vF.y < 0.012) discard; B = normalize(vN);' : ''}
@@ -42,9 +43,14 @@ const makeTerrain = (world, L, renderer, scene, phone) => {
       vec2 dx = dFdx(P), dy = dFdy(P); float lx = dFdx(lat), ly = dFdy(lat), det = dx.x * dy.y - dx.y * dy.x; vec2 across = vec2(lx * dy.y - ly * dx.y, ly * dx.x - lx * dy.x) / (abs(det) < 1e-9 ? 1e-9 : det); float al = length(across), fine = 1.0 - smoothstep(0.07, 0.19, px);
       float good = smoothstep(0.75, 0.92, al) * (1.0 - smoothstep(1.08, 1.3, al)), comb = groom * good * (1.0 - worn) * (0.55 + 0.45 * smoothstep(0.35, 0.6, n1.r)); vec2 tilt = cut;
       tilt += across / max(al, 0.1) * cos(lat * 18.5) * 0.30 * comb * fine; tilt += across / max(al, 0.1) * smoothstep(0.90, 1.0, cos(lat * 1.2566)) * sin(lat * 1.2566) * 0.35 * comb;
-      vec2 o = vec2(0.013, 0.0); float loose = 1.0 - groom, near = 1.0 - smoothstep(0.03, 0.12, px);
-      vec4 w1 = vec4(texture2D(uNoise, P / 23.0 + o.xy).r, texture2D(uNoise, P / 23.0 - o.xy).r, texture2D(uNoise, P / 23.0 + o.yx).r, texture2D(uNoise, P / 23.0 - o.yx).r); tilt += (w1.xz - w1.yw) * (0.16 + 0.42 * loose) * (1.0 - smoothstep(0.8, 2.5, px));
-      vec2 R = mat2(0.86, 0.5, -0.5, 0.86) * P / vec2(5.5, 1.5); vec4 w2 = vec4(texture2D(uNoise, R + o.xy).g, texture2D(uNoise, R - o.xy).g, texture2D(uNoise, R + o.yx).g, texture2D(uNoise, R - o.yx).g); tilt += (w2.xz - w2.yw) * (0.07 * near + 0.14 * loose * near + worn * 0.4 * near);
+      float loose = 1.0 - groom, near = 1.0 - smoothstep(0.03, 0.12, px);
+      tilt += slopeOf(P / 23.0).xy * (0.16 + 0.42 * loose) * (1.0 - smoothstep(0.8, 2.5, px));
+      vec2 R = mat2(0.86, 0.5, -0.5, 0.86) * P / vec2(5.5, 1.5); tilt += slopeOf(R).zw * (0.07 * near + 0.14 * loose * near + worn * 0.4 * near);
+      // ondas que o vento deixa na neve solta: cristas compridas atravessadas ao vento, com um lado íngreme, e dunas largas por baixo
+      float open = loose * (1.0 - 0.7 * worn) * (1.0 - smoothstep(0.35, 1.4, px)); if (open > 0.01) {
+        float patchy = smoothstep(0.34, 0.62, texture2D(uNoise, P / 140.0).r), mid = 1.0 - smoothstep(0.25, 0.8, px); vec2 wd = vec2(0.82, 0.572), wp = vec2(dot(P, wd) / 26.0, dot(P, vec2(-wd.y, wd.x)) / 120.0) + (n1.rg - 0.5) * 0.05;
+        float a = slopeOf(wp).x * 0.77, b2 = slopeOf(wp * vec2(3.1, 2.3)).x * 1.25; float rid = a * 2.1 + b2 * 1.1; rid = rid > 0.0 ? rid * 1.5 : rid * 0.8; tilt += wd * clamp(rid, -0.45, 0.75) * open * patchy * mid;
+        tilt += slopeOf(P / 88.0).xy * 1.5 * 1.9 * open; }
       vec3 n = normalize(vec3(B.x / B.y - tilt.x, 1.0, B.z / B.y - tilt.y));
 
       // pedra onde é íngreme
@@ -52,10 +58,12 @@ const makeTerrain = (world, L, renderer, scene, phone) => {
       float shade = smoothstep(0.3, 0.7, look.b), tree = smoothstep(0.35, 0.95, look.a), around = 1.0 - smoothstep(40.0, 52.0, distance(vAt, uFocus)); shade *= mix(tree, 1.0, around); if (around > 0.0) shade *= mix(1.0, getShadowMask(), around); shade *= 1.0 - 0.8 * dark;
       float d = dot(n, SUN), day = max(d, 0.0); vec3 view = normalize(cameraPosition - vAt);
       vec3 sunc = ${L.v3(L.SUNLIGHT)}, sky = ${L.v3(L.AMBIENT)};
-      vec3 snow = vec3(0.90, 0.915, 0.95) * (vec3(1.0) - vec3(0.24, 0.17, 0.09) * hole); float up = 0.62 + 0.38 * n.y; vec3 c = snow * (sunc * day * shade + sky * up * (0.80 + 0.2 * tree) + vec3(0.20, 0.13, 0.13) * (1.0 - n.y + 0.3));
-      c += snow * vec3(0.55, 0.22, 0.20) * shade * smoothstep(0.34, 0.0, abs(d - 0.06)) * 0.28; // a luz entra na neve e sai rosada na virada da sombra
+      vec3 snow = vec3(0.90, 0.915, 0.95) * (vec3(1.0) - vec3(0.24, 0.17, 0.09) * hole); float up = (0.62 + 0.38 * n.y) * (1.0 + 0.75 * clamp(dot(n.xz, vec2(-0.55, 0.83)), -0.6, 0.6)); // na sombra a luz vem do lado claro do céu e ainda desenha os sulcos
+      vec3 c = snow * (sunc * day * shade + sky * up * (0.80 + 0.2 * tree) + vec3(0.12, 0.08, 0.08) * (1.0 - n.y + 0.3));
+      c += snow * vec3(0.55, 0.22, 0.20) * shade * smoothstep(0.34, 0.0, abs(d - 0.06)) * 0.15; // a luz entra na neve e sai rosada na virada da sombra
       vec3 hv = normalize(SUN + view); c += sunc * shade * pow(max(dot(n, hv), 0.0), 42.0) * 0.10;
       float spark = texture2D(uNoise, P * 1.9).a * texture2D(uNoise, P * 1.9 + view.xz * 0.35).a; c += sunc * shade * smoothstep(0.93, 0.99, spark) * (1.0 - smoothstep(0.008, 0.035, px)) * 1.6;
+      { float gap = uSkier.y - vAt.y, r = distance(P, uSkier.xz); if (gap > -1.0 && r < 3.0) c *= 1.0 - mix(0.42, 0.30, clamp(gap / 5.0, 0.0, 1.0)) * (1.0 - smoothstep(0.1, 0.85 + clamp(gap, 0.0, 14.0) * 0.07, r)); } // sombra de contato: no ar ela mostra onde você vai cair
       if (rock > 0.0) { vec2 k = vec2((P.x + P.y) * 0.035, vAt.y * 0.03); vec4 r1 = texture2D(uNoise, k), r2 = texture2D(uNoise, k.yx * vec2(5.0, 3.0) + P * 0.02); vec4 r3 = texture2D(uNoise, vec2((P.x - P.y) * 0.011, vAt.y * 0.055)), r4 = texture2D(uNoise, P / 17.0); float crack = smoothstep(0.55, 0.95, r3.b) * 0.5 + smoothstep(0.6, 1.0, r1.b) * 0.5; vec3 rc = mix(vec3(0.060, 0.054, 0.078), vec3(0.20, 0.165, 0.185), smoothstep(0.25, 0.75, r2.g * 0.5 + r4.g * 0.5)) * (1.0 - 0.62 * crack); vec3 rn = normalize(B + vec3(r1.r + r4.r - 1.0, (r3.g - 0.5) * 0.8, r2.r + r4.g - 1.0) * 1.25); float ledge = smoothstep(0.60, 0.70, rn.y * 0.62 + r3.r * 0.26 + r4.r * 0.22); rc = rc * (sunc * max(dot(rn, SUN), 0.0) * shade + sky * 0.75); c = mix(c, mix(rc, c, ledge * 0.9), rock); }
       gl_FragColor = vec4(mist(c, cameraPosition, vAt), 1.0);
     }`;
