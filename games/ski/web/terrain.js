@@ -1,45 +1,16 @@
 // A neve. O chão é desenhado em quadrados que dobram de tamanho com a distância e se fundem na troca, e as marcas de esqui
-// ficam guardadas em duas imagens vistas de cima: uma fina em volta do esquiador e uma larga para o resto da encosta.
-const makeTerrain = (world, L, renderer, scene) => {
+// vêm de tracks.js.
+const makeTerrain = (world, L, renderer, scene, phone) => {
   const { N, CELL, H, n, size } = world, { shared, merge } = L;
   const hTex = new THREE.DataTexture(H, N, N, THREE.RedFormat, THREE.FloatType); hTex.needsUpdate = true;
   const half = new Uint16Array(n * n * 2), hf = THREE.DataUtils.toHalfFloat; for (let i = 0; i < n * n; i++) { half[i * 2] = hf(world.clamp(world.lat[i], -45, 45)); half[i * 2 + 1] = hf(world.groom[i]); }
   const runTex = L.tex(half, n, THREE.RGFormat, THREE.HalfFloatType);
 
-  // ---------------------------------------------------------------- marcas na neve
-  const CAP = 110000, seg = new Float32Array(CAP * 4), kind = new Float32Array(CAP * 3); let total = 0, head = 0, base = 0, dirtyA = 1e9, dirtyB = -1;
-  const makeQuads = (cap, a, b, usage) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('seg', new THREE.InstancedBufferAttribute(a, 4).setUsage(usage)); g.setAttribute('kind', new THREE.InstancedBufferAttribute(b, 3).setUsage(usage)); g.instanceCount = 0; return g; };
-  const fresh = { a: new Float32Array(512 * 4), b: new Float32Array(512 * 3), n: 0 }, gAll = makeQuads(CAP, seg, kind, THREE.DynamicDrawUsage), gNew = makeQuads(512, fresh.a, fresh.b, THREE.DynamicDrawUsage);
-  const inkU = { uC: { value: new THREE.Vector2() }, uW: { value: 1 }, uTexel: { value: 1 }, uNoise: shared.uNoise };
-  const ink = new THREE.ShaderMaterial({
-    uniforms: inkU, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
-    vertexShader: `attribute vec4 seg; attribute vec3 kind; uniform vec2 uC; uniform float uW, uTexel; varying vec3 vK; varying float vU, vGain; varying vec2 vP;
-      void main(){ vec2 d = seg.zw - seg.xy; float l = max(length(d), 1e-3); d /= l; float w = max(kind.x, uTexel * 2.0); vGain = min(kind.x / w * 1.4, 1.0); float e = kind.y > 1.5 ? 0.0 : min(0.06, l * 0.2); vec2 p = mix(seg.xy - d * e, seg.zw + d * e, position.x) + vec2(d.y, -d.x) * position.y * w; vU = position.y * w; vK = kind; vP = p; vec2 q = (p - uC) / uW * 2.0; gl_Position = vec4(q, 0.0, 1.0); }`,
-    fragmentShader: `uniform sampler2D uNoise; uniform float uTexel; varying vec3 vK; varying float vU, vGain; varying vec2 vP;
-      void main(){ float a = abs(vU), g, m, w = vK.x, s = vK.z; float soft = max(uTexel, 0.02);
-        if (uTexel > 0.15) { g = (1.0 - smoothstep(0.0, 1.0, a / max(w, uTexel * 2.0))) * mix(0.55, 1.0, vGain); gl_FragColor = vec4(g * s * (vK.y < 0.5 ? 0.9 : 0.6), 0.0, g * s, 1.0); return; }
-        if (vK.y < 0.5) { float q = abs(a - 0.16); g = 1.0 - smoothstep(0.045, 0.045 + soft * 1.4, q); m = smoothstep(0.05, 0.11, q) * (1.0 - smoothstep(0.11, 0.21, q)) * 0.55; }
-        else { float r = texture2D(uNoise, vP * 0.55).g * 0.6 + texture2D(uNoise, vP * 0.16).r * 0.4, e = a / w; g = (1.0 - smoothstep(0.62, 0.9, e)) * (0.34 + 0.5 * r); m = smoothstep(0.6, 0.86, e) * (1.0 - smoothstep(0.88, 1.0, e)) * (0.5 + 0.9 * r); }
-        gl_FragColor = vec4(g * s, m * s, 1.0 - smoothstep(0.8, 1.0, a / w), 1.0); }`,
-  });
-  const inkScene = new THREE.Scene(), all = new THREE.Mesh(gAll, ink), now = new THREE.Mesh(gNew, ink), still = new THREE.Camera(); all.frustumCulled = now.frustumCulled = false; inkScene.add(all, now);
-  const sheet = (px, w, step) => ({ rt: new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, generateMipmaps: false }), w, px, step, c: new THREE.Vector2(1e9, 1e9) });
-  const sheets = [sheet(2048, 120, 14), sheet(2048, 760, 110)];
-  function mark(ax, az, bx, bz, w, k, s) { // k: 0 par de esquis, 1 derrapada, 2 buraco de queda
-    const i = head; seg.set([ax, az, bx, bz], i * 4); kind.set([w, k, s], i * 3); head++; if (head >= CAP) head = base; total = Math.min(Math.max(total, head), CAP); dirtyA = Math.min(dirtyA, i); dirtyB = Math.max(dirtyB, i);
-    if (fresh.n < 512) { fresh.a.set([ax, az, bx, bz], fresh.n * 4); fresh.b.set([w, k, s], fresh.n * 3); fresh.n++; }
-  }
-  const settle = () => { base = Math.min(head, CAP - 40000); fresh.n = 0; }; // as marcas que já estavam lá nunca são apagadas
-  function drawMarks(x, z) {
-    if (dirtyB >= 0) { for (const [at, k] of [[gAll.attributes.seg, 4], [gAll.attributes.kind, 3]]) { at.clearUpdateRanges?.(); at.addUpdateRange ? at.addUpdateRange(dirtyA * k, (dirtyB - dirtyA + 1) * k) : 0; at.needsUpdate = true; } gAll.instanceCount = total; dirtyA = 1e9; dirtyB = -1; }
-    const old = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.autoClear = false; gNew.attributes.seg.needsUpdate = gNew.attributes.kind.needsUpdate = true; gNew.instanceCount = fresh.n;
-    for (const s of sheets) { const t = s.w / s.px, far = Math.hypot(x - s.c.x, z - s.c.y) > s.step; if (!far && !fresh.n) continue; if (far) s.c.set(Math.round(x / t) * t, Math.round(z / t) * t); inkU.uC.value.copy(s.c); inkU.uW.value = s.w; inkU.uTexel.value = t; all.visible = far; now.visible = !far; renderer.setRenderTarget(s.rt); if (far) { renderer.setClearColor(0, 1); renderer.clear(); } renderer.render(inkScene, still); }
-    renderer.setRenderTarget(old); renderer.autoClear = ac; fresh.n = 0; U.uC0.value.copy(sheets[0].c); U.uC1.value.copy(sheets[1].c);
-  }
+  const tracks = makeTracks(world, L, renderer, phone);
 
   // ---------------------------------------------------------------- neve: cor e relevo de cada ponto
   const U = THREE.UniformsUtils.merge([THREE.UniformsLib.lights, {}]);
-  Object.assign(U, { uH: { value: hTex }, uRun: { value: runTex }, uT0: { value: sheets[0].rt.texture }, uT1: { value: sheets[1].rt.texture }, uC0: { value: new THREE.Vector2() }, uC1: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector3() } }, shared);
+  Object.assign(U, { uH: { value: hTex }, uRun: { value: runTex }, uEye: { value: new THREE.Vector3() } }, tracks.uniforms, shared);
   const vertex = patch => `#include <common>
     #include <shadowmap_pars_vertex>
     varying vec3 vAt; ${patch ? 'attribute float side; attribute float bump; varying vec3 vN; varying vec2 vF;' : `uniform highp sampler2D uH; attribute vec3 tile; uniform vec3 uEye;
@@ -55,9 +26,9 @@ const makeTerrain = (world, L, renderer, scene) => {
     #include <shadowmap_pars_fragment>
     #include <shadowmask_pars_fragment>
     varying vec3 vAt; ${patch ? 'varying vec3 vN; varying vec2 vF;' : ''}
-    uniform sampler2D uLook, uNoise, uRun, uT0, uT1; uniform vec2 uC0, uC1; uniform vec3 uFocus; uniform float uSize, uTime;
+    uniform sampler2D uLook, uNoise, uRun; uniform vec3 uFocus; uniform float uSize, uTime;
     ${L.SKY}
-    float rise(vec4 t){ return t.g * 0.75 - t.r; }
+    ${tracks.GLSL}
     void main(){
       vec2 P = vAt.xz; vec4 look = texture2D(uLook, P / uSize); float far = distance(cameraPosition, vAt), px = length(fwidth(P));
       vec3 B = vec3(look.r * 2.0 - 1.0, 0.0, look.g * 2.0 - 1.0); B.y = sqrt(max(1.0 - dot(B.xz, B.xz), 0.02)); ${patch ? 'if (vF.y < 0.012) discard; B = normalize(vN);' : ''}
@@ -65,9 +36,7 @@ const makeTerrain = (world, L, renderer, scene) => {
       vec2 run = texture2D(uRun, P / uSize).rg; float lat = ${patch ? 'vF.x' : 'run.x'}, groom = ${patch ? '1.0' : 'smoothstep(0.35, 0.8, run.y + (n2.r - 0.5) * 0.5)'};
 
       // marcas
-      vec2 q0 = (P - uC0) / ${sheets[0].w.toFixed(1)} + 0.5, q1 = (P - uC1) / ${sheets[1].w.toFixed(1)} + 0.5; float in0 = 1.0 - smoothstep(0.44, 0.49, max(abs(q0.x - 0.5), abs(q0.y - 0.5))), in1 = 1.0 - smoothstep(0.44, 0.49, max(abs(q1.x - 0.5), abs(q1.y - 0.5))); vec2 cut = vec2(0.0); float worn = 0.0, hole = 0.0;
-      if (in0 > 0.0) { float e = ${(1 / sheets[0].px).toFixed(7)}; vec4 t = texture2D(uT0, q0); cut += in0 * 0.085 / ${(sheets[0].w / sheets[0].px * 2).toFixed(4)} * vec2(rise(texture2D(uT0, q0 + vec2(e, 0.0))) - rise(texture2D(uT0, q0 - vec2(e, 0.0))), rise(texture2D(uT0, q0 + vec2(0.0, e))) - rise(texture2D(uT0, q0 - vec2(0.0, e)))); worn = t.b * in0; hole = t.r * in0; }
-      if (in0 < 1.0 && in1 > 0.0) { float e = ${(1 / sheets[1].px).toFixed(7)}, k = in1 * (1.0 - in0); vec4 t = texture2D(uT1, q1); cut += k * 0.30 / ${(sheets[1].w / sheets[1].px * 2).toFixed(4)} * vec2(rise(texture2D(uT1, q1 + vec2(e, 0.0))) - rise(texture2D(uT1, q1 - vec2(e, 0.0))), rise(texture2D(uT1, q1 + vec2(0.0, e))) - rise(texture2D(uT1, q1 - vec2(0.0, e)))); worn += t.b * k; hole += t.r * k * 0.8; }
+      vec2 cut; float worn, hole, dark; marks(P, px, cut, worn, hole, dark);
 
       // relevo fino: listras da máquina na pista; ondas de vento e grão na neve solta
       vec2 dx = dFdx(P), dy = dFdy(P); float lx = dFdx(lat), ly = dFdy(lat), det = dx.x * dy.y - dx.y * dy.x; vec2 across = vec2(lx * dy.y - ly * dx.y, ly * dx.x - lx * dy.x) / (abs(det) < 1e-9 ? 1e-9 : det); float al = length(across), fine = 1.0 - smoothstep(0.07, 0.19, px);
@@ -80,10 +49,10 @@ const makeTerrain = (world, L, renderer, scene) => {
 
       // pedra onde é íngreme
       float steep = 1.0 - B.y + (n1.b - 0.5) * 0.10 + (n2.r - 0.5) * 0.09, rock = ${patch ? '0.0' : 'smoothstep(0.235, 0.285, steep) * (1.0 - groom)'};
-      float shade = smoothstep(0.3, 0.7, look.b), tree = smoothstep(0.35, 0.95, look.a), around = 1.0 - smoothstep(40.0, 52.0, distance(vAt, uFocus)); shade *= mix(tree, 1.0, around); if (around > 0.0) shade *= mix(1.0, getShadowMask(), around);
+      float shade = smoothstep(0.3, 0.7, look.b), tree = smoothstep(0.35, 0.95, look.a), around = 1.0 - smoothstep(40.0, 52.0, distance(vAt, uFocus)); shade *= mix(tree, 1.0, around); if (around > 0.0) shade *= mix(1.0, getShadowMask(), around); shade *= 1.0 - 0.8 * dark;
       float d = dot(n, SUN), day = max(d, 0.0); vec3 view = normalize(cameraPosition - vAt);
       vec3 sunc = ${L.v3(L.SUNLIGHT)}, sky = ${L.v3(L.AMBIENT)};
-      vec3 snow = vec3(0.90, 0.915, 0.95) * (1.0 - 0.16 * hole); float up = 0.62 + 0.38 * n.y; vec3 c = snow * (sunc * day * shade + sky * up * (0.80 + 0.2 * tree) + vec3(0.20, 0.13, 0.13) * (1.0 - n.y + 0.3));
+      vec3 snow = vec3(0.90, 0.915, 0.95) * (vec3(1.0) - vec3(0.24, 0.17, 0.09) * hole); float up = 0.62 + 0.38 * n.y; vec3 c = snow * (sunc * day * shade + sky * up * (0.80 + 0.2 * tree) + vec3(0.20, 0.13, 0.13) * (1.0 - n.y + 0.3));
       c += snow * vec3(0.55, 0.22, 0.20) * shade * smoothstep(0.34, 0.0, abs(d - 0.06)) * 0.28; // a luz entra na neve e sai rosada na virada da sombra
       vec3 hv = normalize(SUN + view); c += sunc * shade * pow(max(dot(n, hv), 0.0), 42.0) * 0.10;
       float spark = texture2D(uNoise, P * 1.9).a * texture2D(uNoise, P * 1.9 + view.xz * 0.35).a; c += sunc * shade * smoothstep(0.93, 0.99, spark) * (1.0 - smoothstep(0.008, 0.035, px)) * 1.6;
@@ -119,5 +88,5 @@ const makeTerrain = (world, L, renderer, scene) => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: shared, side: THREE.DoubleSide, vertexShader: 'varying vec3 vAt, vN; void main(){ vAt = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }', fragmentShader: `uniform sampler2D uNoise; uniform float uSize; varying vec3 vAt, vN; ${L.SKY} void main(){ vec3 n = normalize(vN); if (n.y < 0.0) n = -n; vec4 a = texture2D(uNoise, vAt.xz / 900.0), b = texture2D(uNoise, vAt.xz / 210.0); n = normalize(n + vec3(a.r - 0.5, 0.0, b.r - 0.5) * 0.3); float rock = smoothstep(0.17, 0.27, 1.0 - n.y + (b.b - 0.5) * 0.25); vec3 c = mix(vec3(0.9, 0.915, 0.95), vec3(0.16, 0.135, 0.16), rock) * (${L.v3(L.SUNLIGHT)} * max(dot(n, SUN), 0.0) + ${L.v3(L.AMBIENT)} * 0.95); float away = smoothstep(0.0, 1500.0, max(max(-vAt.x, vAt.x - uSize), max(-vAt.z, vAt.z - uSize))); vec3 d = normalize(vAt - cameraPosition); c = mix(c, skyColor(vec3(d.x, max(d.y, 0.0) * 0.6 + 0.02, d.z)), 0.52 * away); gl_FragColor = vec4(mist(c, cameraPosition, vAt), 1.0); }` })); m.frustumCulled = false; scene.add(m); }
   { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.ShaderMaterial({ uniforms: shared, side: THREE.BackSide, depthWrite: false, depthTest: false, vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = p.xyww; }', fragmentShader: `uniform sampler2D uNoise; uniform float uTime; varying vec3 vD; ${L.SKY} void main(){ vec3 d = normalize(vD), c = skyColor(d); float h = max(d.y, 0.02); vec2 q = d.xz / (h + 0.25) * 0.16; float k = texture2D(uNoise, q + uTime * 0.0006).r * 0.65 + texture2D(uNoise, q * 2.7 + 0.3).r * 0.35; k = smoothstep(0.46, 0.74, k) * smoothstep(0.02, 0.25, d.y); c = mix(c, vec3(1.0, 0.86, 0.82) * (0.95 + 0.4 * pow(max(dot(d, SUN), 0.0), 4.0)), k * 0.6); gl_FragColor = vec4(c, 1.0); }` })); m.frustumCulled = false; m.renderOrder = -10; scene.add(m); }
-  return { mark, settle, drawMarks, update, U, get tiles() { return count; }, get marks() { return total; }, mats: [ground.material] };
+  return { pen: tracks.pen, load: tracks.load, drawMarks: tracks.draw, update, U, get tiles() { return count; }, get marks() { return tracks.count; }, mats: [ground.material] };
 };

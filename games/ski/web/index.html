@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Alva</title>
-<meta name="claude:search" content="Alva is a clean open-world 3D skiing game in Portuguese, played in the browser. Ski freely down one large snowy mountain with thirteen named runs, forests, cliffs, a snow park with jumps, rails and boxes, and four rideable chairlifts. Ski tracks stay carved in the snow. Do flips and spins, rewind mistakes, open the piste map and beat your own time on each run. Works with keyboard, touch or gamepad. Also: ski game, snow sports game, freeride, mountain adventure.">
+<meta name="claude:search" content="Alva is a clean open-world 3D skiing game in Portuguese, played in the browser. Ski freely down one large snowy mountain with thirteen named runs, forests, cliffs, a snow park with jumps, rails and boxes, and four rideable chairlifts. Ski tracks stay carved in the snow. Speed up, do flips up to triples, spins and grabs, share the slopes with computer skiers, rewind mistakes, open the piste map and beat your own time on each run. Works with keyboard, touch or gamepad. Also: ski game, snow sports game, freeride, mountain adventure.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -27,7 +27,8 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #run{position:absolute;left:0;right:0;top:calc(var(--t) + 18px);text-align:center;font-size:19px;font-weight:600;transition:opacity .5s;padding:0 120px;font-variant-numeric:tabular-nums}#run i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;border:2px solid #fff;background:var(--c)}
 #pop{position:absolute;left:62%;top:44%;font-weight:600;font-size:17px;line-height:1.15;opacity:0;transition:opacity .35s}#pop b{display:block;font-size:30px;color:#fff3b8;font-variant-numeric:tabular-nums}#pop.bad b{color:#ffd0c2}
 #note{position:absolute;left:0;right:0;bottom:calc(var(--b) + 15%);text-align:center;font-size:18px;font-weight:600;opacity:0;transition:opacity .4s;padding:0 24px}
-.pole{position:absolute;bottom:calc(var(--b) + 15%);width:46px;height:92px;opacity:.5;transition:opacity .2s;display:none}.pole.hold{opacity:.95}#pl{left:calc(var(--l) + 9%)}#pr{right:calc(var(--r) + 9%)}.touch .pole{display:block}
+.pole{position:absolute;bottom:calc(var(--b) + 15%);width:46px;height:92px;opacity:.5;transition:opacity .2s;display:none}.pole.hold{opacity:.95}#pl{left:calc(var(--l) + 9%)}#pr{right:calc(var(--r) + max(9%,104px))}.touch .pole{display:block}
+.icon.go2{position:absolute;right:calc(var(--r) + 20px);bottom:calc(var(--b) + 20px);width:68px;height:68px;padding:18px;border-radius:50%;background:#22304f4d;display:none;touch-action:none}.icon.go2.hold{opacity:1;background:var(--sun)}.touch .icon.go2{display:block}
 .sheet{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--snow);z-index:5;padding:var(--t) var(--r) var(--b) var(--l)}
 #map header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 20px}#map h2{margin:0;font-size:26px;font-weight:600;line-height:1.05}
 #plan{flex:1;min-height:0;position:relative;overflow:hidden;background:#dfe2ee}#plan canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
@@ -44,18 +45,23 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
   <div id="run"></div>
   <div id="right"><button class="icon" id="openMap" aria-label="Mapa das pistas"><svg viewBox="0 0 24 24"><path d="m2 20 7-13 4 7 2-3 7 9z"/><path d="m7 11 2 2 2-2"/></svg></button><button class="icon" id="openPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   <div id="pop" role="status"></div><div id="note" role="status"></div>
+  <button class="icon go2" id="go" aria-label="Acelerar (segure, ou toque para deixar ligado)"><svg viewBox="0 0 24 24"><path d="m5 5 7 7-7 7M12 5l7 7-7 7"/></svg></button>
   <div class="pole" id="pl"><svg viewBox="0 0 24 48"><path d="M12 2v43M8 38h8M9 3h6v8H9z"/></svg></div><div class="pole" id="pr"><svg viewBox="0 0 24 48"><path d="M12 2v43M8 38h8M9 3h6v8H9z"/></svg></div>
 </div>
 <section id="map" class="sheet" hidden><header><h2 id="mapName"></h2><button id="closeMap">Fechar</button></header><div id="plan"><canvas></canvas></div><div id="runs"></div></section>
 <section id="pause" class="sheet" hidden><h2>Pausa</h2><button class="go" id="resume">Continuar</button><button id="pauseMap">Mapa das pistas</button><button id="camera"></button><button id="sound"></button><button id="full">Tela cheia</button><dl id="keys"></dl></section>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="maps/alva.js"></script>
+<script src="maps/alva-tracks.js"></script>
 <script src="world.js"></script>
 <script src="physics.js"></script>
 <script src="light.js"></script>
+<script src="tracks.js"></script>
 <script src="terrain.js"></script>
 <script src="scenery.js"></script>
+<script src="models/skier.js"></script>
 <script src="skier.js"></script>
+<script src="bots.js"></script>
 <script src="powder.js"></script>
 <script src="sound.js"></script>
 <script src="game.js"></script>

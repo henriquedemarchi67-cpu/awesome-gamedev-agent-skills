@@ -1,0 +1,13 @@
+// Solta os bots em todas as pistas e mede: terminam, caem pouco, fazem manobra, não ficam parados.
+// node tools/test_bots.cjs caminho/three.min.js
+global.THREE = require(require('path').resolve(process.argv[2])); require('../web/maps/alva.js'); const makeWorld = require('../web/world.js'), Ski = global.Ski = require('../web/physics.js'), { makePilot } = require('../web/bots.js'); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m); if (!c) bad++; };
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; Math.random = rnd;
+makeWorld(Mountains.alva).then(w => {
+  const P = makePilot(w, rnd), all = { t: 0, falls: 0, tricks: {}, done: 0, n: 0, still: 0, good: 0, off: 0, why: {} };
+  for (const r of w.runs) { const one = { t: 0, falls: 0, tricks: 0, done: 0 }; for (let k = 0; k < 8; k++) {
+    const a = r.at(10, (rnd() - 0.5) * r.half), b = Ski.body(a.x, w.height(a.x, a.z), a.z, Math.atan2(a.dx, a.dz)), o = P.person(); w.normal(a.x, a.z, b.n); P.start(o, r, 10); all.n++; let t = 0;
+    for (; t < 400 && !o.done; t += 1 / 60) { Ski.step(b, P.think(o, b, 1 / 60), 1 / 60, w); if (b.speed < 1 && !b.down) all.still += 1 / 60; const p = r.at(o.s); if (Math.hypot(p.x - b.p.x, p.z - b.p.z) > r.half + 4) all.off += 1 / 60; for (const e of b.events) { if (e.type === 'crash') { one.falls++; all.why[e.why] = (all.why[e.why] || 0) + 1; } if (e.type === 'rest') Ski.stand(b, w); if (e.type === 'land' && e.air > 0.45) { const f = Math.floor((Math.abs(e.flip) + 0.95) / 6.2832), s = Math.floor((Math.abs(e.spin) + 0.75) / Math.PI), name = [f && `${f} mortal`, s && s * 180, e.grab > 0.25 && 'esqui na mão'].filter(Boolean).join(' + '); if (name) { one.tricks++; all.tricks[name] = (all.tricks[name] || 0) + 1; } } if (e.type === 'grind' && e.len > 4) { one.tricks++; all.tricks['corrimão'] = (all.tricks['corrimão'] || 0) + 1; } } }
+    if (o.done) one.done++; one.t += t;
+  } console.log(`  ${r.name.padEnd(14)} ${one.done}/8 chegaram, ${(one.t / 8).toFixed(0)} s, média ${(r.length * 8 / one.t * 3.6).toFixed(0)} km/h, quedas ${one.falls}, manobras ${one.tricks}`); all.t += one.t; all.falls += one.falls; all.done += one.done; }
+  const tricks = Object.values(all.tricks).reduce((a, b) => a + b, 0); ok(all.done >= all.n * 0.97, `${all.done} de ${all.n} bots chegaram ao fim`); ok(all.falls / all.n < 0.35, `quedas: ${all.falls} em ${(all.t / 60).toFixed(0)} min ${JSON.stringify(all.why)}`); ok(tricks > all.n * 0.3, `manobras: ${tricks} ${JSON.stringify(all.tricks)}`); ok(all.still / all.t < 0.02, `parados ${(all.still / all.t * 100).toFixed(1)}% do tempo, fora da pista ${(all.off / all.t * 100).toFixed(1)}%`); process.exitCode = bad ? 1 : 0;
+});
