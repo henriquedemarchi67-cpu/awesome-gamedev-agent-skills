@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>Alva</title>
+<meta name="claude:search" content="Alva is a clean open-world 3D skiing game in Portuguese, played in the browser. Ski freely down one large snowy mountain with thirteen named runs, forests, cliffs, a snow park with jumps, rails and boxes, and four rideable chairlifts. Ski tracks stay carved in the snow. Do flips and spins, rewind mistakes, open the piste map and beat your own time on each run. Works with keyboard, touch or gamepad. Also: ski game, snow sports game, freeride, mountain adventure.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#22304f;--snow:#fbf8fa;--rose:#f3dfe0;--sun:#e4572e;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{color-scheme:light;background:#c9cfe2;color:var(--ink);font:500 17px/1.35 Jost,"Century Gothic",Futura,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+button{font:600 17px/1.1 Jost,"Century Gothic",Futura,sans-serif;color:inherit;background:none;border:0;min-height:48px;padding:12px 20px;border-radius:24px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.go{background:var(--ink);color:var(--snow);padding:15px 34px;border-radius:28px;font-size:19px}
+.soft{background:#fbf8fad9}
+.icon{width:48px;height:48px;padding:12px;color:#fff;opacity:.72;filter:drop-shadow(0 1px 3px #22304f80)}.icon:hover{opacity:1}.icon svg,.pole svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:linear-gradient(#aebbdb,#f0dcdc);transition:opacity .8s;z-index:9}#load h1{margin:0;color:#fff;font-weight:500;font-size:72px;line-height:1}#load i{display:block;width:160px;height:3px;background:#ffffff66}#load b{display:block;height:100%;width:4%;background:#fff;transition:width .3s}
+#title{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:16px;padding:24px calc(var(--r) + 24px) calc(var(--b) + 32px) calc(var(--l) + max(24px,6vw));pointer-events:none}#title>*{pointer-events:auto}
+#title h1{margin:0;color:#fff;font-weight:500;font-size:clamp(84px,17vmin,168px);line-height:.8;letter-spacing:-.03em;text-shadow:0 2px 30px #22304f55}
+#title p{margin:0;color:#fff;font-size:18px;text-shadow:0 1px 8px #22304f99}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sw{width:44px;height:44px;min-height:0;padding:0;border-radius:50%;border:4px solid #ffffffb0;background:var(--c)}.sw[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--ink)}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 1px 6px #22304fa0}#hud button{pointer-events:auto}
+#left{position:absolute;left:calc(var(--l) + 8px);top:calc(var(--t) + 8px);display:flex;align-items:center;gap:2px}#right{position:absolute;right:calc(var(--r) + 8px);top:calc(var(--t) + 8px);display:flex}
+#score{font-size:18px;font-weight:600;opacity:.85;font-variant-numeric:tabular-nums}
+#run{position:absolute;left:0;right:0;top:calc(var(--t) + 18px);text-align:center;font-size:19px;font-weight:600;transition:opacity .5s;padding:0 120px;font-variant-numeric:tabular-nums}#run i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;border:2px solid #fff;background:var(--c)}
+#pop{position:absolute;left:62%;top:44%;font-weight:600;font-size:17px;line-height:1.15;opacity:0;transition:opacity .35s}#pop b{display:block;font-size:30px;color:#fff3b8;font-variant-numeric:tabular-nums}#pop.bad b{color:#ffd0c2}
+#note{position:absolute;left:0;right:0;bottom:calc(var(--b) + 15%);text-align:center;font-size:18px;font-weight:600;opacity:0;transition:opacity .4s;padding:0 24px}
+.pole{position:absolute;bottom:calc(var(--b) + 15%);width:46px;height:92px;opacity:.5;transition:opacity .2s;display:none}.pole.hold{opacity:.95}#pl{left:calc(var(--l) + 9%)}#pr{right:calc(var(--r) + 9%)}.touch .pole{display:block}
+.sheet{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--snow);z-index:5;padding:var(--t) var(--r) var(--b) var(--l)}
+#map header{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 8px 20px}#map h2{margin:0;font-size:26px;font-weight:600;line-height:1.05}
+#plan{flex:1;min-height:0;position:relative;overflow:hidden;background:#dfe2ee}#plan canvas{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+#runs{display:flex;gap:4px;overflow-x:auto;padding:10px 14px 14px;touch-action:pan-x}#runs button{flex:none;display:grid;grid-template-columns:auto auto;gap:2px 9px;align-items:center;text-align:left;border-radius:12px;padding:9px 14px}#runs button:hover{background:#e9ebf3}#runs i{width:14px;height:14px;border-radius:50%;background:var(--c)}#runs small{grid-column:2;font-weight:400;font-size:14px;font-variant-numeric:tabular-nums}
+#pause{align-items:center;justify-content:center;gap:12px;background:#fbf8faf0;overflow:auto}#pause h2{margin:0 0 6px;font-size:34px;font-weight:600;line-height:1.05}#pause button{width:260px;max-width:86vw}#pause dl{display:grid;grid-template-columns:auto auto;gap:3px 18px;margin:12px 16px 0;font-size:16px;font-weight:400}#pause dt{font-weight:600;text-align:right}#pause dd{margin:0}
+@media(max-height:560px){#pause{justify-content:flex-start;padding-top:16px}#pause h2{font-size:24px}#pause button{min-height:42px;padding:9px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="view" tabindex="0" aria-label="Jogo de esqui"></canvas>
+<div id="load"><h1>Alva</h1><i><b></b></i></div>
+<section id="title" hidden><h1>Alva</h1><p id="help"></p><div class="row" id="paints" role="group" aria-label="Cor da roupa"></div><div class="row"><button class="go" id="play">Descer</button><button class="soft" id="toMap">Escolher pista</button></div></section>
+<div id="hud" hidden>
+  <div id="left"><button class="icon" id="back" aria-label="Voltar no tempo (segure)"><svg viewBox="0 0 24 24"><path d="M12 6 5 12l7 6zM20 6l-7 6 7 6z"/></svg></button><span id="score"></span></div>
+  <div id="run"></div>
+  <div id="right"><button class="icon" id="openMap" aria-label="Mapa das pistas"><svg viewBox="0 0 24 24"><path d="m2 20 7-13 4 7 2-3 7 9z"/><path d="m7 11 2 2 2-2"/></svg></button><button class="icon" id="openPause" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="pop" role="status"></div><div id="note" role="status"></div>
+  <div class="pole" id="pl"><svg viewBox="0 0 24 48"><path d="M12 2v43M8 38h8M9 3h6v8H9z"/></svg></div><div class="pole" id="pr"><svg viewBox="0 0 24 48"><path d="M12 2v43M8 38h8M9 3h6v8H9z"/></svg></div>
+</div>
+<section id="map" class="sheet" hidden><header><h2 id="mapName"></h2><button id="closeMap">Fechar</button></header><div id="plan"><canvas></canvas></div><div id="runs"></div></section>
+<section id="pause" class="sheet" hidden><h2>Pausa</h2><button class="go" id="resume">Continuar</button><button id="pauseMap">Mapa das pistas</button><button id="camera"></button><button id="sound"></button><button id="full">Tela cheia</button><dl id="keys"></dl></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="maps/alva.js"></script>
+<script src="world.js"></script>
+<script src="physics.js"></script>
+<script src="light.js"></script>
+<script src="terrain.js"></script>
+<script src="scenery.js"></script>
+<script src="skier.js"></script>
+<script src="powder.js"></script>
+<script src="sound.js"></script>
+<script src="game.js"></script>
+</body></html>
