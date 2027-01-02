@@ -15,7 +15,7 @@ const Settings = {
   // Garagem. Cada peça tem cinco níveis; no quinto o ganho é o que está em gain (0,1 = 10%)
   garage: {
     price: [150, 300, 500, 800, 1200],
-    botGain: 0.06, // com tudo no máximo, os robôs andam isto a mais
+    botGain: 0.025, // com tudo no máximo, os robôs andam isto a mais
     parts: [
       { id: 'motor', name: 'Motor', about: 'Mais arrancada e velocidade final', gain: { speed: 0.1, accel: 0.15 } },
       { id: 'pneu', name: 'Borracha', about: 'Segura mais nas curvas', gain: { grip: 0.15 } },
@@ -65,7 +65,7 @@ const Settings = {
       ],
     },
     curvas: {
-      name: 'Treze Curvas', place: 'Montanhas do Mar Negro, Turquia', about: 'Curvas fechadas empilhadas na neblina', traffic: 'truck', bay: 26.5, width: 1, goal: 'Você desceu as treze curvas',
+      name: 'Treze Curvas', place: 'Mar Negro, Turquia', about: 'Outono dourado, uma vila na encosta e treze curvas empilhadas', traffic: 'truck', bay: 26.5, width: 1, goal: 'Você desceu as treze curvas',
       stages: [
         { name: 'Alto da serra', gaps: [10], falls: 0, slides: 1, rocks: 1, buses: 1, humps: 2, gold: 90 },
         { name: 'Escada', gaps: [], falls: 0, slides: 1, rocks: 1, buses: 1, humps: 3, gold: 98 },

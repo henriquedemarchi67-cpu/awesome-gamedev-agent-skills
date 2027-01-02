@@ -36,12 +36,17 @@ física e os modos antigos; a adaptação vem depois que esta versão for aprova
 | Estrada da Morte (18 km) | Camino de la Muerte, Bolívia | mata, garoa, cascatas, ônibus |
 | Mar de Areia (10 km) | dunas do Liwa, Emirados Árabes | sol que vira fim de tarde, areia voando, só areia, sem árvores, e um campo de dunas gigantes de 46 a 97 m com a crista cruzando a pista na diagonal |
 | Lago Congelado (8 km) | Alpes do Japão | neve caindo, lagos de gelo para fazer drift, neve fofa, um trem que cruza a pista e um Yeti |
-| Treze Curvas (8 km) | Derebaşı, Turquia | neblina, curvas fechadas empilhadas, caminhões |
+| Treze Curvas (8 km) | Derebaşı, Turquia | outono dourado, uma vila na encosta, neblina, curvas fechadas numeradas e caminhões |
 
 Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuldade (Normal, Difícil ou Extremo) e
 o trecho de saída. Os recordes são guardados por pista, dificuldade e trecho.
 
-**Adversários:** três robôs, com a mesma física do seu caminhão, e o fantasma do seu melhor tempo; no menu dá para correr só com
+**Moedas e garagem:** você ganha moedas pela posição na corrida (mais no Difícil e no Extremo) e por mortal ou giro, só se pousar sobre
+as rodas. Na garagem, motor, borracha, suspensão e turbo têm cinco níveis cada e melhoram até 15%; com tudo no máximo, o piloto
+automático fica uns 7% mais rápido, e os robôs, 2,5%. Também há cores, acabamentos, desenhos, aros e pneus; na neve, o pneu de pregos
+continua. Preços e prêmios ficam em `coins` e `garage`, em `settings.js`.
+
+**Adversários:** três robôs, cada um com seu jeito (Jamanta empurra, Faísca abusa do turbo nas retas, Gavião faz a curva perfeita), com a mesma física do seu caminhão, e o fantasma do seu melhor tempo; no menu dá para correr só com
 um deles ou sozinho. O ritmo dos robôs por dificuldade fica em `PACE`, em `rivals.js`: são rápidos em todos os níveis, e quanto maior
 a dificuldade, menos esperam por você. A batida entre caminhões empurra os dois; na estrada estreita, o empurrão para o lado vale metade.
 O fantasma grava dez poses por segundo e fica no navegador, por pista, dificuldade e trecho.
@@ -78,7 +83,10 @@ Freio de mão: C ou E no teclado, bolinha, quadrado, L1 ou R1 no controle (B, X,
 | `rivals.js` | os três robôs que correm contra você e o fantasma do seu melhor tempo |
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
 | `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), o gelo, a neve, a areia e a pedra em camadas de imagens do ForgeGUI (`tools/build_forge.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
-| `game.js` | direção, quedas, trânsito, câmera, sons e telas |
+| `garage.js` | moedas, preços, peças e manobras que pagam |
+| `sound.js` | motor com marchas, chão de cada pista, batidas e buzinas, tudo fabricado no código |
+| `img/` | fotos do próprio jogo para o menu de pistas |
+| `game.js` | direção, quedas, trânsito, câmera, garagem, dicas da primeira corrida e telas |
 
 Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 3>` (estrutura) e, com mais um número, o piloto
 automático num trecho. As pistas são `morte`, `dunas`, `neve` e `curvas`. Para abrir, sirva `web/` por HTTP.
