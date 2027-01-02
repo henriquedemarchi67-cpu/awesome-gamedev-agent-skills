@@ -61,7 +61,7 @@ const makeTerrain = (world, L, renderer, scene, phone) => {
       float d = dot(n, SUN), day = max(d, 0.0); vec3 view = normalize(cameraPosition - vAt);
       vec3 sunc = ${L.v3(L.SUNLIGHT)}, sky = ${L.v3(L.AMBIENT)};
       vec3 snow = vec3(0.90, 0.915, 0.95) * (vec3(1.0) - vec3(0.24, 0.17, 0.09) * hole); float up = (0.62 + 0.38 * n.y) * (1.0 + 0.75 * clamp(dot(n.xz, vec2(-0.55, 0.83)), -0.6, 0.6)); // na sombra a luz vem do lado claro do céu e ainda desenha os sulcos
-      vec3 c = snow * (sunc * day * shade + sky * up * (0.80 + 0.2 * tree) + vec3(0.12, 0.08, 0.08) * (1.0 - n.y + 0.3));
+      vec3 c = snow * (sunc * day * shade + sky * up * (0.80 + 0.2 * tree) + mix(vec3(0.030, 0.034, 0.052), vec3(0.12, 0.08, 0.08), shade) * (1.0 - n.y + 0.3));
       c += snow * vec3(0.55, 0.22, 0.20) * shade * smoothstep(0.34, 0.0, abs(d - 0.06)) * 0.15; // a luz entra na neve e sai rosada na virada da sombra
       vec3 hv = normalize(SUN + view); c += sunc * shade * pow(max(dot(n, hv), 0.0), 42.0) * 0.10;
       float spark = texture2D(uNoise, P * 1.9).a * texture2D(uNoise, P * 1.9 + view.xz * 0.35).a; c += sunc * shade * smoothstep(0.93, 0.99, spark) * (1.0 - smoothstep(0.008, 0.035, px)) * 1.6;
