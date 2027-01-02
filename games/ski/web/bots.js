@@ -66,7 +66,7 @@ const makeCrowd = (world, bodies, terrain, powder, count) => {
       if (d < 260) { powderNear(b, d, dt); if (seen && d < 130) { o.pens.forEach((p, i) => p.ski(b, o.body.feet[i])); } else o.pens.forEach((p, i) => p.plain(b, i)); } else o.pens.forEach(p => p.lift());
     }
   }
-  const powderNear = (b, d, dt) => { if (d < 95) powder.trail(b, dt * (d < 45 ? 0.7 : 0.35)); };
+  const powderNear = (b, d, dt) => { if (d < 95) powder.trail(b, dt * (d < 45 ? 0.7 : 0.35), d < 32); };
   const place = (me, f) => locate(me) || all.forEach(o => { o.r2 = false; o.cam = f; spawn(o, me, true); });
   return { all, update, place, put, pilot };
 };
