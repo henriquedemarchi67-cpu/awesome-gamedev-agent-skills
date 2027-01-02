@@ -18,7 +18,7 @@ const Fx = (() => {
   async function fetchAll(list, progress) {
     const l = new THREE.TextureLoader(); let done = 0;
     await Promise.all(list.map(async ([k, url]) => {
-      const t = await l.loadAsync(url); t.anisotropy = k === 'leaves' ? 1 : Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/N$|canopy|puff/.test(k)) t.colorSpace = THREE.SRGBColorSpace;
+      const t = await l.loadAsync(url); t.anisotropy = k === 'leaves' ? Math.min(4, R.capabilities.getMaxAnisotropy()) : Math.min(8, R.capabilities.getMaxAnisotropy()); if (!/N$|canopy|puff/.test(k)) t.colorSpace = THREE.SRGBColorSpace;
       if (!/leaves|puff/.test(k)) t.wrapS = t.wrapT = THREE.RepeatWrapping; tex[k] = t; progress?.(++done / list.length);
     }));
   }
@@ -184,7 +184,7 @@ const Fx = (() => {
   leaves.onBeforeCompile = s => {
     Object.assign(s.uniforms, u); s.vertexShader = leafHead + 'varying float vUp, vRound; uniform float uReach;\n' + s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(vec3(position.x * 1.5, .25 + position.y * .75, position.z * 1.5)); // luz de copa redonda, e não de cartão').replace('#include <begin_vertex>', '#include <begin_vertex>\n' + leafMove + ' vUp = uv.y; vRound = uv.x; transformed *= 1. - smoothstep(uReach * .8, uReach, distance(instanceMatrix[3].xz, cameraPosition.xz)); // ao longe, a mata cresce aos poucos');
     s.fragmentShader = 'varying vec3 vLeaf; varying float vUp, vRound; uniform sampler2D t_leaves; uniform vec3 uSunC;\n' + s.fragmentShader
-      .replace('#include <color_fragment>', 'vec4 lf = texture2D(t_leaves, vLeaf.xy, -1.1); lf.a *= smoothstep(0., .05, vUp - .1 * pow(abs(vRound * 2. - 1.), 2.) - .012 * sin(vRound * 41.)) * smoothstep(0., .07, .5 - abs(vRound - .5) - .022 * (1. + sin(vUp * 31. + vLeaf.z * 40.))) * smoothstep(0., .05, 1. - vUp - .012 * (1. + sin(vRound * 33. + vLeaf.z * 20.))); diffuseColor.a = clamp((lf.a - .4) / max(fwidth(lf.a) * 1.3, .25) + .5, 0., 1.); if (diffuseColor.a < .1) discard; diffuseColor.rgb = lf.rgb * mix(mix(vec3(.74, .82, .72), vec3(1.42, 1.26, .92), vLeaf.z), vec3(1.05), smoothstep(.45, .7, lf.b)) * (.7 + .42 * vUp);')
+      .replace('#include <color_fragment>', 'vec4 lf = texture2D(t_leaves, vLeaf.xy, -1.1); { vec3 flatN = cross(dFdx(vViewPosition), dFdy(vViewPosition)); lf.a *= smoothstep(.06, .3, abs(dot(flatN, vViewPosition)) / max(length(flatN) * length(vViewPosition), 1e-6)); } /* de quina, o cartão some em vez de virar uma placa */ lf.a *= smoothstep(0., .05, vUp - .1 * pow(abs(vRound * 2. - 1.), 2.) - .012 * sin(vRound * 41.)) * smoothstep(0., .07, .5 - abs(vRound - .5) - .022 * (1. + sin(vUp * 31. + vLeaf.z * 40.))) * smoothstep(0., .05, 1. - vUp - .012 * (1. + sin(vRound * 33. + vLeaf.z * 20.))); diffuseColor.a = clamp((lf.a - .4) / max(fwidth(lf.a) * 1.3, .25) + .5, 0., 1.); if (diffuseColor.a < .1) discard; diffuseColor.rgb = lf.rgb * mix(mix(vec3(.74, .82, .72), vec3(1.42, 1.26, .92), vLeaf.z), vec3(1.05), smoothstep(.45, .7, lf.b)) * (.7 + .42 * vUp);')
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal; // dos dois lados, a mesma luz')
       .replace('#include <opaque_fragment>', 'outgoingLight += uSunC * diffuseColor.rgb * .1 * vUp;\n#include <opaque_fragment>');
   };
