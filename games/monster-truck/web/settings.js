@@ -4,6 +4,13 @@ const Settings = {
   gravity: 90,
   halfWidth: 10.4,   // metade da largura da estrada, do meio até a beira; o caminhão tem 13,2 de largura
   truck: { speed: 112, accel: 66, grip: 1.6 },
+  // Os veículos. speed, accel, grip e turn multiplicam os números acima; cam: distância da câmera; note: tom do motor
+  rides: {
+    truck: { name: 'Caminhão', about: 'Pesado e firme. Empurra todo mundo', speed: 1, accel: 1, grip: 1, turn: 1, cam: 1, note: 1 },
+    quad: { name: 'Quadriciclo', about: 'Ágil e equilibrado', speed: 1.01, accel: 1.12, grip: 1.05, turn: 1, cam: 0.74, note: 1.3 },
+    moto: { name: 'Motocross', about: 'Arranca forte e voa alto, mas é leve na batida', speed: 1.03, accel: 1.25, grip: 1.06, turn: 1, cam: 0.74, note: 1.65 },
+    kart: { name: 'Kart', about: 'Gruda nas curvas e fica colado no chão', speed: 1.03, accel: 1.1, grip: 1.1, turn: 1.05, cam: 0.66, note: 1.5 },
+  },
   levels: [ // width: largura da pista; free: folga mínima ao lado do entulho, em metros; gap: buracos; more: perigos; time: medalha
     { id: 'normal', name: 'Normal', free: 0.9, width: 1, gap: 1, more: 1, time: 1, about: 'Do tamanho da estrada de verdade' },
     { id: 'dificil', name: 'Difícil', free: 0.75, width: 0.92, gap: 1.14, more: 1.4, time: 0.95, about: 'Mais estreita, com mais perigos' },
@@ -11,10 +18,10 @@ const Settings = {
   ],
   sizes: [{ id: 'curta', name: 'Curta', n: 1 }, { id: 'media', name: 'Média', n: 2 }, { id: 'longa', name: 'Longa', n: 3 }, { id: 'inteira', name: 'Inteira', n: 99 }],
   // Moedas: prêmio por posição em cada trecho corrido com robôs, e por manobra pousada sobre as rodas
-  coins: { place: [150, 90, 55, 30], level: [1, 1.4, 1.9], flip: 15, spin: 12, roll: 20, more: 10 }, // more: a mais por volta extra no mesmo salto
+  coins: { place: [150, 90, 55, 30, 20], level: [1, 1.4, 1.9], flip: 15, spin: 12, roll: 20, more: 10 }, // more: a mais por volta extra no mesmo salto
   // Garagem. Cada peça tem cinco níveis; no quinto o ganho é o que está em gain (0,1 = 10%)
   garage: {
-    price: [150, 300, 500, 800, 1200],
+    price: [75, 125, 200, 300, 425],
     botGain: 0.025, // com tudo no máximo, os robôs andam isto a mais
     parts: [
       { id: 'motor', name: 'Motor', about: 'Mais arrancada e velocidade final', gain: { speed: 0.1, accel: 0.15 } },

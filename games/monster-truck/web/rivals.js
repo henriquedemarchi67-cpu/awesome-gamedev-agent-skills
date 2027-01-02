@@ -1,11 +1,12 @@
-// Quem corre com você: três robôs, com a mesma física do seu caminhão, e o fantasma da sua melhor volta.
+// Quem corre com você: quatro robôs, cada um no seu veículo e com a mesma física que você, e o fantasma da sua melhor volta.
 const Rivals = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathUtils, UP = V(0, 1, 0);
   const CREW = [
     // style: turbo gasta o tanque nas retas e freia cedo; ram vai para cima de você; line corta a curva por dentro e quase não freia
-    { name: 'Faísca', color: '#f0a800', alt: '#17191c', art: 4, style: 'turbo', edge: 0.01, bend: 0.97, off: 0.35 },
-    { name: 'Jamanta', color: '#1a58b0', alt: '#eceae2', art: 1, style: 'ram', edge: 0.015, bend: 1, off: -0.4 },
-    { name: 'Gavião', color: '#2c8a3c', alt: '#f6c21c', art: 3, style: 'line', edge: -0.015, bend: 1.045, off: 0.05 },
+    { name: 'Faísca', ride: 'moto', color: '#f0a800', alt: '#17191c', art: 4, style: 'turbo', edge: 0.01, bend: 0.97, off: 0.35 },
+    { name: 'Jamanta', ride: 'truck', color: '#1a58b0', alt: '#eceae2', art: 1, style: 'ram', edge: 0.015, bend: 1, off: -0.4 },
+    { name: 'Gavião', ride: 'kart', color: '#2c8a3c', alt: '#f6c21c', art: 1, style: 'line', edge: -0.015, bend: 1.045, off: 0.05 },
+    { name: 'Tatu', ride: 'quad', color: '#c4201a', alt: '#eceae2', art: 4, style: 'turbo', edge: 0, bend: 1, off: 0.1 },
   ];
   // Ritmo por dificuldade: base do robô, quanto ele espera por você, quanto corre atrás, o ritmo com você colado nele, de quantos em quantos segundos erra (0: nunca) e quanto arrisca nas curvas
   const PACE = [{ base: 1, wait: 0.24, chase: 0.12, near: 1.01, slip: 0, bold: 1.03 }, { base: 1.06, wait: 0.14, chase: 0.1, near: 1.06, slip: 0, bold: 1.07 }, { base: 1.12, wait: 0.04, chase: 0.1, near: 1.12, slip: 0, bold: 1.07 }], ROOM = 30; // ROOM: largura em que dois caminhões passam lado a lado
@@ -14,10 +15,10 @@ const Rivals = (() => {
   function crew(G) {
     const Road = G.road, P = G.physics, cfg = G.cfg, M = Road.M, venue = Road.physics, pace = PACE[Road.diff], { LENGTH, gaps, locate, level } = Road; let bots = [], end = 0, shield = 0, gain = 1;
     const APEX = 1, wide = s => Road.left(s) + Road.right(s), mid = s => (Road.right(s) - Road.left(s)) / 2;
-    const place = (r, s, v) => { const o = Road.pose(s, r.u); Object.assign(r.b, P.body(o.p, o.yaw)); r.b.v.set(-Math.sin(o.yaw), 0, -Math.cos(o.yaw)).multiplyScalar(v); r.s = s; r.p0.copy(r.b.p); r.q0.copy(r.b.q); r.jam = r.back = r.tip = r.out = 0; r.jumped = true; };
+    const place = (r, s, v) => { const o = Road.pose(s, r.u); Object.assign(r.b, P.body(o.p, o.yaw, P.RIGS[r.ride])); r.b.v.set(-Math.sin(o.yaw), 0, -Math.cos(o.yaw)).multiplyScalar(v); r.s = s; r.p0.copy(r.b.p); r.q0.copy(r.b.q); r.jam = r.back = r.tip = r.out = 0; r.jumped = true; };
     function start(s0, to) { gain = 1 + (cfg.garage?.botGain || 0) * (G.tier ? G.tier() : 0); // na pista larga, em grade; na estreita, em fila
       end = to; shield = 0; const roomy = wide(s0 + 11 * M) >= ROOM;
-      bots = CREW.map((c, i) => { const r = { ...c, i, b: {}, p0: V(), q0: new THREE.Quaternion(), mode: 'drive', wait: 0.03 + 0.05 * i, t: 0, falls: 0, time: 0, thru: 0, held: 0, oops: 0, calm: pace.slip * (0.45 + 0.55 * ((i * 0.37 + Math.random()) % 1)), side: 0, v: 0, u: 0 }, s = s0 + (roomy ? [11, 11, 22][i] : [11, 22, 33][i]) * M; r.u = mid(s) + (roomy ? [8, -8, 0][i] : 0); place(r, s, 0); return r; });
+      bots = CREW.map((c, i) => { const r = { ...c, i, b: {}, p0: V(), q0: new THREE.Quaternion(), mode: 'drive', wait: 0.03 + 0.05 * i, t: 0, falls: 0, time: 0, thru: 0, held: 0, oops: 0, calm: pace.slip * (0.45 + 0.55 * ((i * 0.37 + Math.random()) % 1)), side: 0, v: 0, u: 0 }, s = s0 + (roomy ? [11, 11, 22, 22][i] : 11 * (i + 1)) * M; r.u = mid(s) + (roomy ? [8, -8, 8, -8][i] : 0); place(r, s, 0); return r; });
     }
     // O limite das curvas: a mesma conta do piloto de testes
     const limit = (s, far) => { let t = 160; for (let d = 0; d < far; d += 10) t = Math.min(t, Math.sqrt(105 / Math.max(Math.abs(Road.bend(Math.min(s + d, LENGTH))), 0.0006) + 70 * d)); return t; };
@@ -55,7 +56,7 @@ const Rivals = (() => {
     const safe = s => { let q = s - 6 * M; const low = Math.max(s - 260 * M, 14 * M); while (q > low && !Road.clear(q)) q -= 3 * M; return Math.max(q, low); };
     function down(r) { r.mode = 'down'; r.t = 2.4; r.falls++; }
     function rail(r, me, dt) { // longe de você ele só anda pelo traçado; a física volta antes de chegar perto
-      const g = gaps.find(g => r.s > g.a - 2 * M && r.s < g.b + 2 * M), v = Math.min(limit(r.s, 60), cfg.truck.speed * Math.min(rhythm(r, me), 1.05)) * 0.93; r.v = lerp(r.v || v, v, Math.min(dt * 2, 1)); r.s = Math.min(r.s + r.v * dt, LENGTH - 20 * M); r.u = lerp(r.u, mid(r.s) + r.off * Math.max(wide(r.s) / 2 - 8.2, 0), Math.min(dt, 1)); const o = Road.pose(r.s, r.u); if (g) o.p.y = lerp(level(g.a), level(g.b), clamp((r.s - g.a) / g.w, 0, 1)) + 8;
+      const g = gaps.find(g => r.s > g.a - 2 * M && r.s < g.b + 2 * M), v = Math.min(limit(r.s, 60), cfg.truck.speed * Math.min(rhythm(r, me), 1.05)) * 0.93; r.v = lerp(r.v || v, v, Math.min(dt * 2, 1)); r.s = Math.min(r.s + r.v * dt, LENGTH - 20 * M); r.u = lerp(r.u, mid(r.s) + r.off * Math.max(wide(r.s) / 2 - 8.2, 0), Math.min(dt, 1)); const o = Road.pose(r.s, r.u); P.settle(r.b.rig, o.p); if (g) o.p.y = lerp(level(g.a), level(g.b), clamp((r.s - g.a) / g.w, 0, 1)) + 8;
       const n = venue.normal(o.p.x, o.p.z), q = new THREE.Quaternion().setFromUnitVectors(UP, g ? UP : n).multiply(new THREE.Quaternion().setFromAxisAngle(UP, o.yaw)); r.b.p.copy(o.p); r.b.q.slerp(q, Math.min(dt * 8, 1)); r.b.speed = r.v; r.b.v.set(-Math.sin(o.yaw), 0, -Math.cos(o.yaw)).multiplyScalar(r.v); r.b.grounded = 4; r.b.w.set(0, 0, 0); r.b.angle = 0; r.now = r.u;
     }
     function step(dt, me, clock, go) { // me: { b, s, u, gone }
@@ -67,11 +68,11 @@ const Rivals = (() => {
         if (r.mode === 'rail') rail(r, me, dt);
         else {
           if (r.mode === 'down' && (r.t -= dt) <= 0) { const s = safe(r.s); r.u = mid(s); place(r, s, 25); r.mode = 'drive'; r.thru = 2.5; }
-          r.wait = go ? Math.max(r.wait - dt, 0) : r.wait; const locked = !go || r.wait > 0, act = r.mode === 'down' ? { throttle: 0, steer: 0 } : think(r, me), T = cfg.truck, top = act.top ?? 1;
+          r.wait = go ? Math.max(r.wait - dt, 0) : r.wait; const locked = !go || r.wait > 0, act = r.mode === 'down' ? { throttle: 0, steer: 0 } : think(r, me), T = cfg.truck, k = cfg.rides[r.ride], top = act.top ?? 1;
           r.was = !!act.turbo; r.fuel = clamp((r.fuel ?? 100) + (act.turbo ? -30 : 17) * dt, 0, 100); // o mesmo tanque de turbo que você tem
           r.steer = lerp(r.steer || 0, act.steer, Math.min(dt * 9, 1)); venue.solids = G.solids(r.s);
-          const v0 = r.b.v.clone(); P.step(r.b, { throttle: act.throttle, steer: r.steer, turbo: act.turbo, hand: false, locked }, { speed: T.speed * top, accel: T.accel * (1 + 0.06 * (top > 0.95)), grip: T.grip, turn: 1 }, cfg.gravity * knobs, dt, venue); r.acc = (r.acc || V()).lerp(r.b.v.clone().sub(v0).divideScalar(dt).applyQuaternion(r.b.q.clone().conjugate()), 0.16);
-          for (const o of G.rolling()) if (o.state === 'roll' && Math.abs(o.p.y - r.b.p.y) < o.r + 5) { const c = P.circle(P.flat(r.b, P.BOX), o.p.x, o.p.z, o.r); if (c) { r.b.p.x += c.x * c.depth; r.b.p.z += c.z * c.depth; r.b.v.x += c.x * 14; r.b.v.z += c.z * 14; } }
+          const v0 = r.b.v.clone(); P.step(r.b, { throttle: act.throttle, steer: r.steer, turbo: act.turbo, hand: false, locked }, { speed: T.speed * k.speed * top, accel: T.accel * k.accel * (1 + 0.06 * (top > 0.95)), grip: T.grip * k.grip, turn: k.turn }, cfg.gravity * knobs, dt, venue); r.acc = (r.acc || V()).lerp(r.b.v.clone().sub(v0).divideScalar(dt).applyQuaternion(r.b.q.clone().conjugate()), 0.16);
+          for (const o of G.rolling()) if (o.state === 'roll' && Math.abs(o.p.y - r.b.p.y) < o.r + 5) { const c = P.circle(P.flat(r.b), o.p.x, o.p.z, o.r); if (c) { r.b.p.x += c.x * c.depth; r.b.p.z += c.z * c.depth; r.b.v.x += c.x * 14; r.b.v.z += c.z * 14; } }
           const h = locate(r.b.p.x, r.b.p.z), leap = Math.abs(h.s - r.s) > 25 * M;
           if (r.mode !== 'down') {
             const y = level(leap ? r.s : h.s), g = h.u < 0 ? -1 : 1, out = Math.abs(h.u) - Road.half(h.s, g) - (Road.rocky(h.s, g) ? 3 * M : 0); r.tip = V(0, 1, 0).applyQuaternion(r.b.q).y < 0.25 && r.b.v.length() < 22 ? r.tip + dt : 0; r.out = out > (Road.open ? 6 : 1.5) * M ? r.out + dt : 0;
@@ -89,7 +90,8 @@ const Rivals = (() => {
         if (me.gone || shield || r.thru) r.mixed = true; else if (r.mixed && r.b.p.distanceToSquared(me.b.p) > 400) r.mixed = false;
         if (!r.mixed && Math.abs(r.b.p.x - me.b.p.x) + Math.abs(r.b.p.z - me.b.p.z) < 34) { const b = me.b, p = b.p.clone(), v = b.v.clone(), w = b.w.clone(), hard = P.bump(b, r.b), dp = b.p.clone().sub(p); dp.y = 0; b.p.addScaledVector(dp, -0.15); r.b.p.addScaledVector(dp, -0.15); b.v.lerp(v, 0.12); b.w.lerp(w, 0.2);
           if (wide(me.s) < ROOM) { const yaw = Road.pose(me.s, 0).yaw, x = Math.cos(yaw), z = -Math.sin(yaw), calm = (to, from) => { const k = ((to.x - from.x) * x + (to.z - from.z) * z) * 0.55; to.x -= x * k; to.z -= z * k; }; calm(b.p, p); calm(b.v, v); } // estrada estreita: metade do empurrão para o lado
-          if (r.style === 'ram' && hard > 5) { r.calmT = 3.5; b.v.addScaledVector(v.clone().negate().add(b.v).setY(0), 0.3); } if (hard > 3) G.hit(hard, r); }
+          if (r.style === 'ram' && hard > 5) { r.calmT = 3.5; b.v.addScaledVector(v.clone().negate().add(b.v).setY(0), 0.3); } if (hard > 3) G.hit(hard, r);
+          r.glue = hard >= 0 && b.v.length() < 9 && r.b.v.length() < 9 ? (r.glue || 0) + dt : 0; if (r.glue > 1.2) { r.glue = 0; r.thru = 4; } } // engancharam um no outro: depois de um segundo, atravessam
         for (const o of bots) if (o.i > r.i && o.mode !== 'rail' && !(r.thru || o.thru)) P.bump(r.b, o.b);
       }
     }
@@ -98,20 +100,20 @@ const Rivals = (() => {
   }
 
   // ---- fantasma: 10 poses por segundo, guardadas em números de 16 bits
-  const HZ = 10, Q = 32, KEY = 'monster-truck-maluco/fantasma/', memory = {};
+  const HZ = 10, Q = 32, KEY = 'monster-truck-maluco/fantasma/', memory = {}, P2 = ['truck', 'quad', 'moto', 'kart'];
   const tape = () => ({ d: [], at: [0, 0, 0], n: 0 });
   function record(t, b, s) { // posição em diferenças, para caber; o que passar do limite entra na pose seguinte
     const p = [b.p.x, b.p.y, b.p.z]; p.forEach((v, i) => { const k = Math.round(v * Q) - t.at[i]; const c = t.n ? clamp(k, -32767, 32767) : 0; if (!t.n) { t.first = t.first || []; t.first[i] = Math.round(v * Q); t.at[i] = t.first[i]; } else t.at[i] += c; t.d.push(c); });
     const q = b.q, g = q.w < 0 ? -32767 : 32767; t.d.push(Math.round(q.x * g), Math.round(q.y * g), Math.round(q.z * g), Math.round(s / 4)); t.n++;
   }
   const pack = a => { const b = new Uint8Array(Int16Array.from(a).buffer); let o = ''; for (let i = 0; i < b.length; i += 4096) o += String.fromCharCode(...b.subarray(i, i + 4096)); return btoa(o); }, unpack = t => { const s = atob(t), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return new Int16Array(b.buffer); };
-  const keep = (id, len, time, t) => { const o = { len, time, first: t.first, d: pack(t.d) }; memory[id] = o; try { localStorage.setItem(KEY + id, JSON.stringify(o)); return true; } catch { return false; } };
+  const keep = (id, len, time, t, ride = 'truck') => { const o = { len, time, ride, first: t.first, d: pack(t.d) }; memory[id] = o; try { localStorage.setItem(KEY + id, JSON.stringify(o)); return true; } catch { return false; } };
   function recall(id, len) {
     let o = memory[id]; if (!o) try { o = JSON.parse(localStorage.getItem(KEY + id) || 'null'); } catch { o = null; } if (!o || !(o.time > 0) || o.len !== len || !Array.isArray(o.first)) return null; // pista refeita: o fantasma antigo não serve
     let raw; try { raw = unpack(o.d); } catch { return null; } const n = Math.floor(raw.length / 7), p = [], q = [], far = []; if (n < 2) return null; const at = [...o.first];
     for (let i = 0; i < n; i++) { const k = i * 7; for (let j = 0; j < 3; j++) at[j] += raw[k + j]; p.push(V(at[0] / Q, at[1] / Q, at[2] / Q)); const x = raw[k + 3] / 32767, y = raw[k + 4] / 32767, z = raw[k + 5] / 32767; q.push(new THREE.Quaternion(x, y, z, Math.sqrt(Math.max(1 - x * x - y * y - z * z, 0)))); far.push(Math.max(raw[k + 6] * 4, i ? far[i - 1] : -1e9)); }
     let mark = 0; return {
-      time: o.time, n,
+      time: o.time, n, ride: P2.includes(o.ride) ? o.ride : 'truck',
       pose(t, P, O) { const f = t * HZ, i = Math.floor(f); if (i >= n - 1 || i < 0) return false; const a = p[i], b = p[i + 1]; if (a.distanceTo(b) > 30) { P.copy(b); O.copy(q[i + 1]); } else { P.lerpVectors(a, b, f - i); O.slerpQuaternions(q[i], q[i + 1], f - i); } return true; },
       when(s) { while (mark < n - 1 && far[mark] < s) mark++; while (mark > 0 && far[mark - 1] >= s) mark--; if (!mark) return 0; const a = far[mark - 1], b = far[mark]; return (mark - 1 + (b > a ? clamp((s - a) / (b - a), 0, 1) : 0)) / HZ; }, // em que segundo ele passou aqui
     };

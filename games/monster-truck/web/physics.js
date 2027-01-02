@@ -2,27 +2,36 @@
 // O "lugar" (venue) responde height(x, z), normal(x, z) e wall(x, z, y) -> { d, x, z } (distância até a parede e para onde ela empurra).
 const Physics = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp;
-  const SIZE = V(7, 3.4, 15), R = 3.2, HALF = 1.6, TRAVEL = 2.6, SAG = 1.2;
-  const HUBS = [V(-5, -1, -5.2), V(5, -1, -5.2), V(-5, -1, 5.2), V(5, -1, 5.2)];
-  const MASS = SIZE.x * SIZE.y * SIZE.z;
-  const INERTIA = V(SIZE.y ** 2 + SIZE.z ** 2, SIZE.x ** 2 + SIZE.z ** 2, SIZE.x ** 2 + SIZE.y ** 2).multiplyScalar(MASS / 12);
-  // Pontos da banda do pneu que tocam o chão: ao longo do rolamento e nas duas bordas.
-  const TREAD = []; for (const z of [0, -0.45, 0.45, -0.8, 0.8]) for (const x of [-1.2, 1.2]) TREAD.push([x, z * R, Math.sqrt(R * R - (z * R) ** 2)]);
-  // Lataria: para-choques, caçamba e teto.
-  const HULL = [[3.3, -1.5, 7.8], [3.3, 1.9, 7.6], [2.7, 5.2, 2.4]].flatMap(([x, y, z]) => [V(-x, y, -z), V(x, y, -z), V(-x, y, z), V(x, y, z)]);
-
-  // Com o caminhão tombado, quem toca o chão são as rodas de lado.
-  const SIDES = HUBS.flatMap(h => [[0, 3.1], [0, -3.1], [2.2, 2.2], [2.2, -2.2], [-2.2, 2.2], [-2.2, -2.2]].map(([y, z]) => V(h.x * 1.3, h.y - 1.4 + y, h.z + z)));
-  const body = (p, yaw) => ({ p: p.clone(), q: new THREE.Quaternion().setFromAxisAngle(UP, yaw), v: V(), w: V(), lengths: [1.4, 1.4, 1.4, 1.4], grounded: 4, impact: 0, scrape: 0, hit: 0, speed: 0, angle: 0 });
+  // Um chassi por veículo. hubs: meia largura e meio comprimento entre as rodas; r e half: raio e meia largura do pneu;
+  // travel e sag: curso da mola e quanto ela cede parada; hull: pontos da lataria; box: meia largura e meio comprimento vistos de cima
+  function rig(o) {
+    const { r, half, hx, hz, hy } = o, size = V(...o.size), mass = size.x * size.y * size.z, HUBS = [V(-hx, hy, -hz), V(hx, hy, -hz), V(-hx, hy, hz), V(hx, hy, hz)], k = r / 3.2, rest = o.travel - o.sag;
+    const TREAD = []; for (const z of [0, -0.45, 0.45, -0.8, 0.8]) for (const x of [-half * 0.75, half * 0.75]) TREAD.push([x, z * r, Math.sqrt(r * r - (z * r) ** 2)]); // pontos da banda do pneu que tocam o chão
+    return {
+      id: o.id, R: r, HALF: half, TRAVEL: o.travel, SAG: o.sag, REST: rest, HUBS, TREAD, MASS: mass, INERTIA: V(size.y ** 2 + size.z ** 2, (size.x ** 2 + size.z ** 2) , size.x ** 2 + size.y ** 2).multiplyScalar(mass / 12),
+      HULL: o.hull.flatMap(([x, y, z]) => [V(-x, y, -z), V(x, y, -z), V(-x, y, z), V(x, y, z)]), // para-choques, caçamba e teto
+      SIDES: HUBS.flatMap(h => [[0, 3.1], [0, -3.1], [2.2, 2.2], [2.2, -2.2], [-2.2, 2.2], [-2.2, -2.2]].map(([y, z]) => V(h.x * 1.3, h.y - rest + y * k, h.z + z * k))), // tombado, quem toca o chão são as rodas de lado
+      BOX: { w: o.box[0], l: o.box[1] }, stand: r + rest - hy, tall: o.tall, weight: o.weight, iy: (size.x ** 2 + size.z ** 2) / 12, steer: o.steer || 1, tilt: o.tilt ?? 1, hold: o.hold || 0, // hold: o nariz acompanha o caminho, para o leve não serpentear; tilt: quanto o chão e a curva tombam de lado; quem pilota a moto segura o equilíbrio
+    };
+  }
+  const RIGS = {
+    truck: rig({ id: 'truck', r: 3.2, half: 1.6, hx: 5, hz: 5.2, hy: -1, travel: 2.6, sag: 1.2, size: [7, 3.4, 15], hull: [[3.3, -1.5, 7.8], [3.3, 1.9, 7.6], [2.7, 5.2, 2.4]], box: [6.6, 8.4], tall: 3.8, weight: 1 }),
+    quad: rig({ id: 'quad', r: 1.6, half: 0.8, hx: 2.5, hz: 3.3, hy: -0.4, travel: 1.9, sag: 0.8, size: [3.6, 2.4, 8.4], hull: [[1.7, -0.5, 4.9], [1.7, 1.2, 4.6], [0.8, 4, 0.9]], box: [3.3, 5], tall: 2.8, weight: 0.6, steer: 0.72, tilt: 0.2, hold: 3 }),
+    moto: rig({ id: 'moto', r: 1.6, half: 0.4, hx: 1.3, hz: 3.5, hy: -0.4, travel: 2.1, sag: 0.9, size: [2.4, 2.6, 8.2], hull: [[0.5, -0.5, 3], [0.9, 2.2, 2.6], [0.6, 4.4, 0.7]], box: [1.7, 5.1], tall: 2.8, weight: 0.45, steer: 0.74, tilt: 0, hold: 4 }),
+    kart: rig({ id: 'kart', r: 1.15, half: 0.8, hx: 2.6, hz: 2.9, hy: -0.2, travel: 1.3, sag: 0.55, size: [3.8, 1.8, 7.9], hull: [[2.2, -0.35, 4.3], [2.2, 0.5, 4.1], [0.7, 2.9, 0.9]], box: [3.3, 4.6], tall: 2.4, weight: 0.55, steer: 0.7, tilt: 0.25, hold: 3 }),
+  };
+  const settle = /* Road.pose já vem na altura do caminhão */ (rig, p) => { p.y -= RIGS.truck.stand - rig.stand; return p; };
+  const body = (p, yaw, rig = RIGS.truck) => ({ rig, p: settle(rig, p.clone()), q: new THREE.Quaternion().setFromAxisAngle(UP, yaw), v: V(), w: V(), lengths: [rig.REST, rig.REST, rig.REST, rig.REST], grounded: 4, impact: 0, scrape: 0, hit: 0, speed: 0, angle: 0 });
   const steerAngle = (steer, speed) => steer * (0.44 - 0.3 * clamp(Math.abs(speed) / 110, 0, 1));
 
   function impulse(b, arm, n, j, inv) {
+    const { MASS, INERTIA } = b.rig;
     b.v.addScaledVector(n, j / MASS);
     b.w.add(arm.clone().cross(n).multiplyScalar(j).applyQuaternion(inv).divide(INERTIA).applyQuaternion(b.q));
   }
   // Impulso que cancela a aproximação num ponto, com atrito de raspão. Devolve a força da batida.
   function collide(b, arm, n, inv, bounce, friction) {
-    const pv = b.w.clone().cross(arm).add(b.v), vn = pv.dot(n);
+    const { MASS, INERTIA } = b.rig, pv = b.w.clone().cross(arm).add(b.v), vn = pv.dot(n);
     if (vn >= 0) return 0;
     const a = arm.clone().cross(n).applyQuaternion(inv), k = 1 / MASS + a.x ** 2 / INERTIA.x + a.y ** 2 / INERTIA.y + a.z ** 2 / INERTIA.z;
     impulse(b, arm, n, -vn * (1 + bounce) / k, inv);
@@ -32,11 +41,11 @@ const Physics = (() => {
 
   // Comprimento da suspensão com o pneu encostado no chão, e onde ele encosta.
   function probe(b, hub, venue, up, fwd, right) {
-    const mount = hub.clone().applyQuaternion(b.q).add(b.p), out = { length: TRAVEL, x: 0, z: 0, hit: false };
+    const { TRAVEL, TREAD, REST } = b.rig, mount = hub.clone().applyQuaternion(b.q).add(b.p), out = { length: TRAVEL, x: 0, z: 0, hit: false };
     if (up.y <= 0.2) return out;
     for (const [x, z, sag] of TREAD) {
       const ox = mount.x + right.x * x - fwd.x * z, oy = mount.y + right.y * x - fwd.y * z, oz = mount.z + right.z * x - fwd.z * z;
-      let t = sag + 1.4; // distância do eixo até o chão, por aproximação
+      let t = sag + REST; // distância do eixo até o chão, por aproximação
       for (let n = 0; n < 4; n++) t += (oy - up.y * t - venue.height(ox - up.x * t, oz - up.z * t)) / Math.max(up.y, 0.5) * 0.9;
       if (Math.abs(oy - up.y * t - venue.height(ox - up.x * t, oz - up.z * t)) > 1.5) continue; // a conta não fechou (beira de degrau): não há chão aqui
       if (t - sag < -4) continue; // chão muito acima da roda é parede, não piso
@@ -46,9 +55,10 @@ const Physics = (() => {
   }
 
   function step(b, input, stats, gravity, dt, venue) {
+    const { MASS, INERTIA, HUBS, HULL, SIDES, TRAVEL, SAG, R, HALF, BOX } = b.rig;
     const world = v => v.clone().applyQuaternion(b.q); let inv = b.q.clone().conjugate(), local = v => v.clone().applyQuaternion(inv);
     const up = world(UP), fwd = world(V(0, 0, -1)), right = world(V(1, 0, 0)), share = MASS / 4, speed = b.v.dot(fwd);
-    const angle = steerAngle(input.steer, speed) * (stats.turn || 1), force = V(), torque = V(), normals = V();
+    const angle = steerAngle(input.steer, speed) * (stats.turn || 1) * b.rig.steer, force = V(), torque = V(), normals = V();
     const drag = venue.drag ? venue.drag(b.p.x, b.p.z) : 0;
     const top = stats.speed * (input.turbo ? 1.35 : 1) * (1 - drag * 0.45), power = stats.accel * (input.turbo ? 1.8 : 1) * (1 - drag * 0.3);
     const k = share * gravity / SAG, ride = stats.ride || 1, c = 1.25 * ride * Math.sqrt(k * share); // ride: suspensão melhor amortece mais e balança menos
@@ -93,7 +103,7 @@ const Physics = (() => {
       const max = 0.5 + 0.3 * b.flick, wide = Math.max(Math.abs(side) - max, 0) * Math.sign(side), yaw = k && !input.locked ? (b.veer * 0.85 - input.steer * (held ? 1.3 + 1.5 * b.flick : 0.25) * clamp(speed / 40, -1, 1) - side * (held ? 0.45 : 3) - wide * 7 - spin.y) * 8 : 0;
       // No gelo o volante aponta o nariz e o caminhão vai de lado; passando do ponto, o nariz volta para onde ele anda
       const icy = b.icy = clamp((slick / grounded - 0.45) / 0.4, 0, 1), k2 = Math.max(icy, b.skid * 0.85), yaw2 = input.locked ? 0 : (-input.steer * (1.55 + 0.5 * b.skid) * clamp(speed / 40, -1, 1) - side * (1.5 + 0.9 * b.skid) - spin.y) * (4.5 + 4 * b.skid), mix = (a, b) => a + (b - a) * icy;
-      b.slide = mix(k, k2) * side; assist.set(lean.x * 14 * ride - spin.x * 2 * ride, mix(-spin.y * 0.6 * (1 - k) + yaw * k, -spin.y * 0.6 * (1 - k2) + yaw2 * k2), lean.z * 22 * ride - spin.z * 3 * ride);
+      b.slide = mix(k, k2) * side; assist.set(lean.x * 14 * ride - spin.x * 2 * ride, mix(-spin.y * 0.6 * (1 - k) + yaw * k, -spin.y * 0.6 * (1 - k2) + yaw2 * k2) + ((b.veer - spin.y) - side * 2.5) * b.rig.hold * (1 - k) * (1 - k2), lean.z * 22 * ride - spin.z * 3 * ride);
     } else {
       const lean = up.y > -0.2 ? local(up.clone().cross(UP)) : V();
       let pitch = -spin.x * 0.8, yaw = -spin.y * 1.2;
@@ -104,7 +114,7 @@ const Physics = (() => {
     if (grounded < 2) b.slide = b.icy = 0;
     const falling = b.v.y;
     b.v.addScaledVector(force, dt / MASS); b.v.y -= gravity * dt;
-    b.w.addScaledVector(world(local(torque).divide(INERTIA).add(assist)), dt);
+    const turning = local(torque).divide(INERTIA); turning.z *= b.rig.tilt; b.w.addScaledVector(world(turning.add(assist)), dt);
 
     b.p.addScaledVector(b.v, dt);
     const w = b.w.length();
@@ -161,8 +171,7 @@ const Physics = (() => {
   }
 
   // ---- colisão entre caixas giradas, vistas de cima
-  const BOX = { w: 6.6, l: 8.4 }; // meia largura e meio comprimento, com as rodas
-  function flat(b, size) { const f = V(0, 0, -1).applyQuaternion(b.q), l = Math.hypot(f.x, f.z); return l < 0.05 ? { x: b.p.x, z: b.p.z, fx: 0, fz: -1, ...size } : { x: b.p.x, z: b.p.z, fx: f.x / l, fz: f.z / l, ...size }; }
+  function flat(b, size = b.rig.BOX) { const f = V(0, 0, -1).applyQuaternion(b.q), l = Math.hypot(f.x, f.z); return l < 0.05 ? { x: b.p.x, z: b.p.z, fx: 0, fz: -1, ...size } : { x: b.p.x, z: b.p.z, fx: f.x / l, fz: f.z / l, ...size }; }
   // Caixa contra círculo: normal que tira a caixa de lá, profundidade e ponto de contato
   function circle(a, x, z, r) {
     const dx = x - a.x, dz = z - a.z, u = dx * a.fx + dz * a.fz, v = -dx * a.fz + dz * a.fx, cu = clamp(u, -a.l, a.l), cv = clamp(v, -a.w, a.w);
@@ -187,21 +196,21 @@ const Physics = (() => {
   }
   // Dois caminhões: batida com giro, ou um por cima do outro. Devolve a força.
   function bump(a, b) {
-    const dy = b.p.y - a.p.y; if (Math.abs(dy) > 7.6 || a.p.distanceToSquared(b.p) > 520) return 0;
-    const c = boxes(flat(a, BOX), flat(b, BOX)); if (!c) return 0;
-    if (Math.abs(dy) > 4.4) { // subiu no outro: apoia e escorrega
+    const dy = b.p.y - a.p.y, tall = a.rig.tall + b.rig.tall, ma = a.rig.weight, mb = b.rig.weight, ia = ma * a.rig.iy, ib = mb * b.rig.iy; if (Math.abs(dy) > tall || a.p.distanceToSquared(b.p) > 520) return 0;
+    const c = boxes(flat(a), flat(b)); if (!c) return 0;
+    if (Math.abs(dy) > tall * 0.58) { // subiu no outro: apoia e escorrega
       const top = dy > 0 ? b : a, low = dy > 0 ? a : b, s = dy > 0 ? 1 : -1, closing = low.v.y - top.v.y;
-      top.p.y += (7.6 - Math.abs(dy)) * 0.25; if (closing > 0) { top.v.y += closing * 0.75; low.v.y -= closing * 0.25; }
+      top.p.y += (tall - Math.abs(dy)) * 0.25; if (closing > 0) { top.v.y += closing * 0.75; low.v.y -= closing * 0.25; }
       top.v.x += c.x * s * 0.5; top.v.z += c.z * s * 0.5; return Math.max(closing, 0);
     }
     const n = V(c.x, 0, c.z), ra = V(c.px - a.p.x, 0, c.pz - a.p.z), rb = V(c.px - b.p.x, 0, c.pz - b.p.z), ta = ra.z * n.x - ra.x * n.z, tb = rb.z * n.x - rb.x * n.z;
-    a.p.addScaledVector(n, -c.depth / 2); b.p.addScaledVector(n, c.depth / 2);
+    a.p.addScaledVector(n, -c.depth * mb / (ma + mb)); b.p.addScaledVector(n, c.depth * ma / (ma + mb)); // o mais leve é quem mais sai do lugar
     const closing = a.v.clone().sub(b.v).dot(n) + a.w.y * ta - b.w.y * tb; if (closing <= 0) return 0;
-    const j = closing * 1.25 / (2 / MASS + (ta * ta + tb * tb) / INERTIA.y);
-    a.v.addScaledVector(n, -j / MASS); b.v.addScaledVector(n, j / MASS); a.w.y -= j * ta / INERTIA.y; b.w.y += j * tb / INERTIA.y;
+    const j = closing * 1.25 / (1 / ma + 1 / mb + ta * ta / ia + tb * tb / ib);
+    a.v.addScaledVector(n, -j / ma); b.v.addScaledVector(n, j / mb); a.w.y -= j * ta / ia; b.w.y += j * tb / ib;
     return closing;
   }
 
-  return { HUBS, R, TRAVEL, BOX, body, step, bump, flat, circle, boxes };
+  return { RIGS, settle, body, step, bump, flat, circle, boxes };
 })();
 if (typeof module !== 'undefined') module.exports = Physics;

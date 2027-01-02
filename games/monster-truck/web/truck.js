@@ -234,5 +234,5 @@ const Truck = (() => {
     k.bar([-half * 0.7, -11, -len / 2], [half * 0.7, -11, -len / 2], 0.4, 'wood', 7); return k.done();
   }
 
-  return { Kit, F, V, wheel, body, axle, shock, link, bus, ride, RIDES, bridge, sign, chevron, cabin, post, pole, flag, pine, gate };
+  return { Kit, F, V, slab, poly, wheel, body, axle, shock, link, bus, ride, RIDES, bridge, sign, chevron, cabin, post, pole, flag, pine, gate };
 })();

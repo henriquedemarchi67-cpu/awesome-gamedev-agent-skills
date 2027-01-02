@@ -46,7 +46,11 @@ as rodas. Na garagem, motor, borracha, suspensão e turbo têm cinco níveis cad
 automático fica uns 7% mais rápido, e os robôs, 2,5%. Também há cores, acabamentos, desenhos, aros e pneus; na neve, o pneu de pregos
 continua. Preços e prêmios ficam em `coins` e `garage`, em `settings.js`.
 
-**Adversários:** três robôs, cada um com seu jeito (Jamanta empurra, Faísca abusa do turbo nas retas, Gavião faz a curva perfeita), com a mesma física do seu caminhão, e o fantasma do seu melhor tempo; no menu dá para correr só com
+**Veículos:** caminhão, quadriciclo, motocross e kart, de graça na aba Veículo da garagem ou no menu da pista. Tamanho, peso e inclinação
+ficam em `RIGS`, em `physics.js`; velocidade, arrancada e aderência em `rides`, em `settings.js`. Nos leves, `hold` faz o bico seguir
+o caminho, para não serpentear. Motos e karts correm nas mesmas pistas, com as mesmas peças.
+
+**Adversários:** quatro robôs, cada um com seu jeito e seu veículo (Jamanta empurra, de caminhão; Faísca abusa do turbo, de moto; Gavião faz a curva perfeita, de kart; Tatu acelera nas retas, de quadriciclo), com a mesma física do seu veículo, e o fantasma do seu melhor tempo; no menu dá para correr só com
 um deles ou sozinho. O ritmo dos robôs por dificuldade fica em `PACE`, em `rivals.js`: são rápidos em todos os níveis, e quanto maior
 a dificuldade, menos esperam por você. A batida entre caminhões empurra os dois; na estrada estreita, o empurrão para o lado vale metade.
 O fantasma grava dez poses por segundo e fica no navegador, por pista, dificuldade e trecho.
@@ -80,7 +84,8 @@ Freio de mão: C ou E no teclado, bolinha, quadrado, L1 ou R1 no controle (B, X,
 | `physics.js` | suspensão, pneus e batidas |
 | `terrain.js` | a serra: geometry clipmaps e texture splatting |
 | `wild.js` | o trem e o Yeti da pista da neve |
-| `rivals.js` | os três robôs que correm contra você e o fantasma do seu melhor tempo |
+| `vehicles.js` | quadriciclo, motocross e kart, com piloto |
+| `rivals.js` | os quatro robôs que correm contra você e o fantasma do seu melhor tempo |
 | `truck.js`, `world.js` | caminhão, trânsito, placas, pontes, túneis, mata e cascatas; só desenha o que os morros deixam ver |
 | `fx.js`, `tex/` | materiais, marcas de pneu, luz, desfoque e cor, em três níveis; o chão vem de fotos (`tools/build_photos.py`), o gelo, a neve, a areia e a pedra em camadas de imagens do ForgeGUI (`tools/build_forge.py`), as plantas de `tools/build_plants.cjs` e `.py`, o resto de `tools/build_textures.py` |
 | `garage.js` | moedas, preços, peças e manobras que pagam |
@@ -89,7 +94,7 @@ Freio de mão: C ou E no teclado, bolinha, quadrado, L1 ou R1 no controle (B, X,
 | `game.js` | direção, quedas, trânsito, câmera, garagem, dicas da primeira corrida e telas |
 
 Confira com `node tools/test_web.cjs <three.cjs> <pista> <0 a 3>` (estrutura) e, com mais um número, o piloto
-automático num trecho. As pistas são `morte`, `dunas`, `neve` e `curvas`. Para abrir, sirva `web/` por HTTP.
+automático num trecho (`RIDE=moto`, `quad` ou `kart` troca o veículo). As pistas são `morte`, `dunas`, `neve` e `curvas`. Para abrir, sirva `web/` por HTTP.
 
 **Texturas de foto (CC0, Poly Haven):** rock_face_03 (Dario Barresi e Rico Cilliers), mossy_rock (Rob Tuytel),
 rocky_trail (Amal Kumar), leafy_grass (Charlotte Baglioni), brown_mud_leaves_01, coast_sand_01 e snow_02.
