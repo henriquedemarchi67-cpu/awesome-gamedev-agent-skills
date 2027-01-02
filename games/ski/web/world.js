@@ -103,6 +103,8 @@ const makeWorld = async map => {
   const len = 1 / Math.hypot(sun.x, sun.z), ux = -sun.x * len, uz = -sun.z * len, reach = Math.hypot(sun.x, sun.z) / sun.y;
   for (const t of trees) { const tall = 9 * t.size, steps = Math.ceil(tall * 2.2 / 1.2); for (let s = 0; s <= steps; s++) { const d = s * 1.2, x = t.x + ux * d, z = t.z + uz * d, top = t.y + tall - d / reach, y = H[clamp(Math.round(z / CELL), 0, N - 1) * N + clamp(Math.round(x / CELL), 0, N - 1)]; if (top < y) break; const r = (1.35 * t.size) * clamp((top - y) / tall, 0.1, 1) + 0.5, R = Math.ceil(r / CELL); for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) { const i = Math.round(x / CELL) + a, j = Math.round(z / CELL) + b; if (i < 0 || j < 0 || i >= N || j >= N) continue; const g = Math.hypot(i * CELL - x, j * CELL - z), v = 255 - 205 * (1 - smooth(r * 0.55, r + 0.9, g)), q = (j * N + i) * 4 + 3; if (v < look[q]) look[q] = v; } } }
 
-  return { name: map.name, size, N, CELL, H, n, cell: map.cell, lat, groom, owner, look, lip, lips, rollers, sun, runs, feats, shape, lifts, houses, cats, trees, rocks, ground, height, normal, onRun, near, featsAt, noise, start: map.start, low: map.low, high: map.high, clamp, lerp, smooth };
+  // quantas vezes por segundo quem anda em v atravessa as listras da máquina (m/s de lado dentro da pista)
+  const across = (x, z, v) => { const c = map.cell * 1.5, l = (a, b) => onRun(x + a, z + b).lat; return onRun(x, z).groom < 0.6 ? 0 : Math.min(Math.abs(v.x * (l(c, 0) - l(-c, 0)) + v.z * (l(0, c) - l(0, -c))) / (2 * c), Math.hypot(v.x, v.z)); };
+  return { name: map.name, across, size, N, CELL, H, n, cell: map.cell, lat, groom, owner, look, lip, lips, rollers, sun, runs, feats, shape, lifts, houses, cats, trees, rocks, ground, height, normal, onRun, near, featsAt, noise, start: map.start, low: map.low, high: map.high, clamp, lerp, smooth };
 };
 if (typeof module !== 'undefined') module.exports = makeWorld;

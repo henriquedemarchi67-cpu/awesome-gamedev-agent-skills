@@ -131,7 +131,7 @@
     if (live) { rewound = input.back && hist.length > 2; if (rewound) rewind(dt); else { bag.length = 0; const n = Math.ceil(dt * 110); for (let i = 0; i < n; i++) { Ski.step(b, input, dt / n, world); if (b.down > 1 && input.jump) b.events.push({ type: 'rest' }); bag.push(...b.events); if (b.events.some(e => e.type === 'rest')) break; } events(bag); record(dt); if (state === 'play') { races(dt); brush(); powder.trail(b, dt); lifts(); } } }
     if (state === 'lift') ride(dt); else if (state !== 'pause' && state !== 'map') scenery.liftTick(dt);
     if (live || state === 'lift' || state === 'title') { crowd.update(dt, b, frustum(), hit => { if (hit > 8 && !b.rail && !b.down) { Ski.crash(b, 'esquiador', 0.6); events(b.events.splice(0)); } else { b.v.multiplyScalar(0.85); b.wob = 1; sound.hit(); } }); powder.tick(dt); skier.update(b, dt, { seated: state === 'lift', back: rewound }); if (live && !rewound) tracks(); bodies.flush(); }
-    if (state !== 'map' || before === 'title') cam(dt); if (popT > 0 && (popT -= dt) <= 0) $('pop').style.opacity = 0; if (noteT > 0 && (noteT -= dt) <= 0) $('note').style.opacity = 0; fade = Math.max(fade - dt * 1.8, 0); sound.tick(b, live && !rewound);
+    if (state !== 'map' || before === 'title') cam(dt); if (popT > 0 && (popT -= dt) <= 0) $('pop').style.opacity = 0; if (noteT > 0 && (noteT -= dt) <= 0) $('note').style.opacity = 0; fade = Math.max(fade - dt * 1.8, 0); sound.tick(b, live && !rewound, b.grounded ? world.across(b.p.x, b.p.z, b.v) : 0);
   }
   let rush = 0; const calmEyes = matchMedia('(prefers-reduced-motion:reduce)').matches;
   function draw() {
