@@ -2,12 +2,12 @@
 const Rivals = (() => {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { clamp, lerp } = THREE.MathUtils, UP = V(0, 1, 0);
   const CREW = [
-    { name: 'Faísca', color: '#f0a800', edge: 0.03, off: 0.35 },
+    { name: 'Faísca', color: '#f0a800', edge: 0.02, off: 0.35 },
     { name: 'Jamanta', color: '#1a58b0', edge: 0, off: -0.4 },
-    { name: 'Gavião', color: '#2c8a3c', edge: -0.04, off: 0.05 },
+    { name: 'Gavião', color: '#2c8a3c', edge: -0.02, off: 0.05 },
   ];
-  // Ritmo por dificuldade: base do robô, quanto ele espera por você, quanto corre atrás, o ritmo com você colado nele, e de quantos em quantos segundos erra
-  const PACE = [{ base: 0.79, wait: 0.2, chase: 0.1, near: 0.84, slip: 34 }, { base: 0.91, wait: 0.14, chase: 0.08, near: 0.95, slip: 70 }, { base: 1, wait: 0.08, chase: 0.06, near: 1, slip: 0 }], ROOM = 30; // ROOM: largura em que dois caminhões passam lado a lado
+  // Ritmo por dificuldade: base do robô, quanto ele espera por você, quanto corre atrás, o ritmo com você colado nele, de quantos em quantos segundos erra (0: nunca) e quanto arrisca nas curvas
+  const PACE = [{ base: 1, wait: 0.24, chase: 0.12, near: 1.01, slip: 0, bold: 1.03 }, { base: 1.06, wait: 0.14, chase: 0.1, near: 1.06, slip: 0, bold: 1.07 }, { base: 1.12, wait: 0.04, chase: 0.1, near: 1.12, slip: 0, bold: 1.07 }], ROOM = 30; // ROOM: largura em que dois caminhões passam lado a lado
 
   // ---- robôs: só a corrida, sem desenho. G: { road, physics, cfg, boost(): ajustes do caminhão, rides, rolling, train, solids(s), hit(força, robô) }
   function crew(G) {
@@ -16,7 +16,7 @@ const Rivals = (() => {
     const place = (r, s, v) => { const o = Road.pose(s, r.u); Object.assign(r.b, P.body(o.p, o.yaw)); r.b.v.set(-Math.sin(o.yaw), 0, -Math.cos(o.yaw)).multiplyScalar(v); r.s = s; r.p0.copy(r.b.p); r.q0.copy(r.b.q); r.jam = r.back = r.tip = r.out = 0; r.jumped = true; };
     function start(s0, to) { // na pista larga, em grade; na estreita, em fila
       end = to; shield = 0; const roomy = wide(s0 + 11 * M) >= ROOM;
-      bots = CREW.map((c, i) => { const r = { ...c, i, b: {}, p0: V(), q0: new THREE.Quaternion(), mode: 'drive', wait: 0.12 + 0.16 * i, t: 0, falls: 0, time: 0, thru: 0, held: 0, oops: 0, calm: pace.slip * (0.45 + 0.55 * ((i * 0.37 + Math.random()) % 1)), side: 0, v: 0, u: 0 }, s = s0 + (roomy ? [11, 11, 22][i] : [11, 22, 33][i]) * M; r.u = mid(s) + (roomy ? [8, -8, 0][i] : 0); place(r, s, 0); return r; });
+      bots = CREW.map((c, i) => { const r = { ...c, i, b: {}, p0: V(), q0: new THREE.Quaternion(), mode: 'drive', wait: 0.03 + 0.05 * i, t: 0, falls: 0, time: 0, thru: 0, held: 0, oops: 0, calm: pace.slip * (0.45 + 0.55 * ((i * 0.37 + Math.random()) % 1)), side: 0, v: 0, u: 0 }, s = s0 + (roomy ? [11, 11, 22][i] : [11, 22, 33][i]) * M; r.u = mid(s) + (roomy ? [8, -8, 0][i] : 0); place(r, s, 0); return r; });
     }
     // O limite das curvas: a mesma conta do piloto de testes
     const limit = (s, far) => { let t = 160; for (let d = 0; d < far; d += 10) t = Math.min(t, Math.sqrt(105 / Math.max(Math.abs(Road.bend(Math.min(s + d, LENGTH))), 0.0006) + 70 * d)); return t; };
@@ -25,8 +25,8 @@ const Rivals = (() => {
     }
     function think(r, me) {
       const b = r.b, s = r.s, skill = rhythm(r, me), look = Math.min(s + Math.min(26 + Math.max(b.speed, 0) * 0.34, 0.9 / Math.max(Math.abs(Road.bend(s + 20)), 0.004)), LENGTH), L = Road.left(look), R = Road.right(look), spare = Math.max((L + R) / 2 - 8.2, 0);
-      let u = mid(look) + r.off * spare, want = limit(s, 190) * Math.min(skill, 1), top = cfg.truck.speed * skill; want = Math.min(want, top);
-      const gap = gaps.find(g => s < g.b && s > g.a - 75 * M); let turbo = !!(gap && gap.w > 15 * M && s > gap.a - 60 * M && b.speed < 125) || (!gap && skill > 1.03 && want > 108);
+      let u = mid(look) + r.off * spare, want = limit(s, 190) * Math.min(skill, pace.bold), top = cfg.truck.speed * skill; want = Math.min(want, top);
+      const gap = gaps.find(g => s < g.b && s > g.a - 75 * M); let turbo = !!(gap && gap.w > 15 * M && s > gap.a - 60 * M && b.speed < 125) || (!gap && skill > 1.03 && want > 108 && (r.fuel > 30 || (r.was && r.fuel > 0)));
       const ride = G.rides().find(o => o.s > s - 15 * M && o.s - s < 60 * M), pile = Road.rocks.find(o => look > o.s - 4 * M && s < o.s + 16 * M), stone = G.rolling().find(o => o.state === 'roll' && o.site > s - 3 * M && o.site < s + 60 * M), t = G.train();
       if (ride) { u = Road.side(s) > 0 ? -L + 6.8 : R - 6.8; want = Math.min(want, 45); } else if (pile) { const g = Road.sd(look); u = -g * (Road.half(look, -g) - 6.6 - 0.45 * Road.hard.free * M); }
       // Quem está na frente: passa pelo lado com mais espaço, ou segue atrás
@@ -45,7 +45,7 @@ const Rivals = (() => {
       if (r.mode === 'done') { want = s > end + 22 * M ? 0 : 40; halt = true; turbo = false; }
       const o = Road.point(look, u).setY(b.p.y).sub(b.p).applyQuaternion(b.q.clone().conjugate());
       r.jam = Math.abs(b.speed) < 3 && !halt ? r.jam + 1 : r.back > 0 ? r.jam : 0; if (r.jam > 60) { r.back = 70; r.jam = 0; r.stuck = (r.stuck || 0) + 1; } if (r.back > 0) { r.back--; return { throttle: -1, steer: -Math.sign(o.x), turbo: false }; } if (b.speed > 30) r.stuck = 0;
-      return { throttle: b.speed > want + 8 ? -0.6 : b.speed > want ? 0 : 1, steer: clamp(Math.atan2(o.x, -o.z) * 2.4, -1, 1), turbo, top: turbo ? 1 : Math.max(Math.min(skill, 1), gap ? 1 : 0.4) };
+      return { throttle: b.speed > want + 8 ? -0.6 : b.speed > want ? 0 : 1, steer: clamp(Math.atan2(o.x, -o.z) * 2.4, -1, 1), turbo, top: turbo ? 1 : Math.max(Math.min(skill, 1.06), gap ? 1 : 0.4) };
     }
     const safe = s => { let q = s - 6 * M; const low = Math.max(s - 260 * M, 14 * M); while (q > low && !Road.clear(q)) q -= 3 * M; return Math.max(q, low); };
     function down(r) { r.mode = 'down'; r.t = 2.4; r.falls++; }
@@ -63,12 +63,13 @@ const Rivals = (() => {
         else {
           if (r.mode === 'down' && (r.t -= dt) <= 0) { const s = safe(r.s); r.u = mid(s); place(r, s, 25); r.mode = 'drive'; r.thru = 2.5; }
           r.wait = go ? Math.max(r.wait - dt, 0) : r.wait; const locked = !go || r.wait > 0, act = r.mode === 'down' ? { throttle: 0, steer: 0 } : think(r, me), T = cfg.truck, top = act.top ?? 1;
+          r.was = !!act.turbo; r.fuel = clamp((r.fuel ?? 100) + (act.turbo ? -30 : 17) * dt, 0, 100); // o mesmo tanque de turbo que você tem
           r.steer = lerp(r.steer || 0, act.steer, Math.min(dt * 9, 1)); venue.solids = G.solids(r.s);
           const v0 = r.b.v.clone(); P.step(r.b, { throttle: act.throttle, steer: r.steer, turbo: act.turbo, hand: false, locked }, { speed: T.speed * top, accel: T.accel * (1 + 0.06 * (top > 0.95)), grip: T.grip, turn: 1 }, cfg.gravity * knobs, dt, venue); r.acc = (r.acc || V()).lerp(r.b.v.clone().sub(v0).divideScalar(dt).applyQuaternion(r.b.q.clone().conjugate()), 0.16);
           for (const o of G.rolling()) if (o.state === 'roll' && Math.abs(o.p.y - r.b.p.y) < o.r + 5) { const c = P.circle(P.flat(r.b, P.BOX), o.p.x, o.p.z, o.r); if (c) { r.b.p.x += c.x * c.depth; r.b.p.z += c.z * c.depth; r.b.v.x += c.x * 14; r.b.v.z += c.z * 14; } }
           const h = locate(r.b.p.x, r.b.p.z), leap = Math.abs(h.s - r.s) > 25 * M;
           if (r.mode !== 'down') {
-            const y = level(leap ? r.s : h.s), g = h.u < 0 ? -1 : 1, out = Math.abs(h.u) - Road.half(h.s, g); r.tip = V(0, 1, 0).applyQuaternion(r.b.q).y < 0.25 && r.b.v.length() < 22 ? r.tip + dt : 0; r.out = out > (Road.open ? 6 : 1.5) * M ? r.out + dt : 0;
+            const y = level(leap ? r.s : h.s), g = h.u < 0 ? -1 : 1, out = Math.abs(h.u) - Road.half(h.s, g) - Road.bankW(h.s, g); r.tip = V(0, 1, 0).applyQuaternion(r.b.q).y < 0.25 && r.b.v.length() < 22 ? r.tip + dt : 0; r.out = out > (Road.open ? 6 : 1.5) * M ? r.out + dt : 0;
             if (!leap) { r.s = h.s; r.now = h.u; }
             if (leap || (Road.open ? r.out > 4 : r.b.p.y < y - 6.5 * M || (r.out > 0.6 && Road.climb(h.s, g) < -4 * M) || r.out > 3) || r.tip > 1.4 || r.stuck > 2 || !isFinite(r.b.p.x)) { r.stuck = 0; down(r); }
           }
@@ -76,14 +77,13 @@ const Rivals = (() => {
         if (!r.time && r.mode !== 'down' && r.s >= end) { r.time = clock; if (r.mode === 'drive') r.mode = 'done'; r.thru = 1e9; }
       }
       venue.solids = solids;
-      // Batidas. Com você o robô leva a maior parte do empurrão
-      const jump = gaps.some(g => me.s > g.a - 22 * M && me.s < g.b + 10 * M); // no salto ninguém atrapalha você
+      // Batidas. O empurrão vale para os dois
       if (go) for (const r of bots) {
         if (r.mode === 'rail') continue;
         // Depois de atravessar, a batida só volta quando os dois se separam: nada de empurrão de repente
-        if (me.gone || shield || r.thru || jump) r.mixed = true; else if (r.mixed && r.b.p.distanceToSquared(me.b.p) > 400) r.mixed = false;
-        if (!r.mixed && Math.abs(r.b.p.x - me.b.p.x) + Math.abs(r.b.p.z - me.b.p.z) < 34) { const b = me.b, p = b.p.clone(), v = b.v.clone(), w = b.w.clone(), hard = P.bump(b, r.b), dp = b.p.clone().sub(p); dp.y = 0; b.p.addScaledVector(dp, -0.55); r.b.p.addScaledVector(dp, -0.55); b.v.lerp(v, 0.45); b.w.lerp(w, 0.5);
-          if (wide(me.s) < ROOM) { const yaw = Road.pose(me.s, 0).yaw, x = Math.cos(yaw), z = -Math.sin(yaw), calm = (to, from) => { const k = ((to.x - from.x) * x + (to.z - from.z) * z) * 0.85; to.x -= x * k; to.z -= z * k; }; calm(b.p, p); calm(b.v, v); b.w.lerp(w, 0.7); if (r.s < me.s) { b.p.lerp(p, 0.8); b.v.lerp(v, 0.8); } } // estrada estreita: a batida freia você, mas quase não joga para o abismo, e quem vem atrás não empurra
+        if (me.gone || shield || r.thru) r.mixed = true; else if (r.mixed && r.b.p.distanceToSquared(me.b.p) > 400) r.mixed = false;
+        if (!r.mixed && Math.abs(r.b.p.x - me.b.p.x) + Math.abs(r.b.p.z - me.b.p.z) < 34) { const b = me.b, p = b.p.clone(), v = b.v.clone(), w = b.w.clone(), hard = P.bump(b, r.b), dp = b.p.clone().sub(p); dp.y = 0; b.p.addScaledVector(dp, -0.15); r.b.p.addScaledVector(dp, -0.15); b.v.lerp(v, 0.12); b.w.lerp(w, 0.2);
+          if (wide(me.s) < ROOM) { const yaw = Road.pose(me.s, 0).yaw, x = Math.cos(yaw), z = -Math.sin(yaw), calm = (to, from) => { const k = ((to.x - from.x) * x + (to.z - from.z) * z) * 0.55; to.x -= x * k; to.z -= z * k; }; calm(b.p, p); calm(b.v, v); } // estrada estreita: metade do empurrão para o lado
           if (hard > 3) G.hit(hard, r); }
         for (const o of bots) if (o.i > r.i && o.mode !== 'rail' && !(r.thru || o.thru)) P.bump(r.b, o.b);
       }

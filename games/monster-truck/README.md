@@ -42,13 +42,16 @@ Quem joga escolhe a pista, o tamanho (1, 2 ou 3 trechos, ou inteira), a dificuld
 o trecho de saída. Os recordes são guardados por pista, dificuldade e trecho.
 
 **Adversários:** três robôs, com a mesma física do seu caminhão, e o fantasma do seu melhor tempo; no menu dá para correr só com
-um deles ou sozinho. O ritmo dos robôs por dificuldade fica em `PACE`, em `rivals.js`: eles esperam um pouco quando estão na frente
-e correm atrás quando ficam para trás. Na estrada estreita, a batida quase não joga você para o lado, e no salto ninguém
-encosta em você. O fantasma grava dez poses por segundo e fica no navegador, por pista, dificuldade e trecho.
+um deles ou sozinho. O ritmo dos robôs por dificuldade fica em `PACE`, em `rivals.js`: são rápidos em todos os níveis, e quanto maior
+a dificuldade, menos esperam por você. A batida entre caminhões empurra os dois; na estrada estreita, o empurrão para o lado vale metade.
+O fantasma grava dez poses por segundo e fica no navegador, por pista, dificuldade e trecho.
 
 Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a largura da pista, os buracos, as pontes,
 os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Os dois lagos congelados são inventados, sobre a estrada real.
 No deserto, as dunas são inventadas, e a estrada real teve as viradas suavizadas para cruzar o vento.
+
+Do lado da montanha não há parede na beira da pista: a encosta sobe numa curva (`BANK`, `bankH` e `bankU` em `road.js`, usados pelo desenho
+e pela colisão) e dá para subir, saltar nos ressaltos e voltar. Ela some perto dos buracos e de onde caem pedras.
 
 Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo. Em todas as pistas, quem sai da
 estrada tem cinco segundos para voltar (`AWAY` em `game.js`); passou disso, conta uma queda e recomeça onde saiu. Quem cai
