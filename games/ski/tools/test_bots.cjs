@@ -1,6 +1,6 @@
 // Solta os bots em todas as pistas e mede: terminam, caem pouco, fazem manobra, não ficam parados.
 // node tools/test_bots.cjs caminho/three.min.js
-global.THREE = require(require('path').resolve(process.argv[2])); require('../web/maps/alva.js'); const makeWorld = require('../web/world.js'), Ski = global.Ski = require('../web/physics.js'), { makePilot } = require('../web/bots.js'); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m); if (!c) bad++; };
+global.THREE = require(require('path').resolve(process.argv[2])); require('../web/maps/alva.js'); require('../web/maps/alva-lips.js'); const makeWorld = require('../web/world.js'), Ski = global.Ski = require('../web/physics.js'), { makePilot } = require('../web/bots.js'); let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FALHA ') + m); if (!c) bad++; };
 let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; Math.random = rnd;
 makeWorld(Mountains.alva).then(w => {
   const P = makePilot(w, rnd), all = { t: 0, falls: 0, tricks: {}, done: 0, n: 0, still: 0, good: 0, off: 0, why: {} };

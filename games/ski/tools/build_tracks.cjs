@@ -1,6 +1,6 @@
 // Grava as marcas de quem já desceu hoje: os mesmos bots do jogo descem cada pista aqui, sem tela, e o rastro vira um arquivo.
 // node tools/build_tracks.cjs caminho/three.min.js   ->  web/maps/alva-tracks.js
-const fs = require('fs'), path = require('path'), zlib = require('zlib'); global.THREE = require(path.resolve(process.argv[2])); require('../web/maps/alva.js');
+const fs = require('fs'), path = require('path'), zlib = require('zlib'); global.THREE = require(path.resolve(process.argv[2])); require('../web/maps/alva.js'); require('../web/maps/alva-lips.js');
 const makeWorld = require('../web/world.js'), Ski = require('../web/physics.js'), { makePilot } = require('../web/bots.js');
 (async () => {
   const w = await makeWorld(Mountains.alva); let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, old = Math.random; Math.random = rnd; const pilot = makePilot(w, rnd), out = [], stat = { falls: 0, tricks: 0, t: 0 }; let points = 0;
