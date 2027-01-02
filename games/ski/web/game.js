@@ -117,7 +117,7 @@
   function tracks() { if (b.down) { pens.forEach(p => p.lift()); dent.body(b); } else { dent.lift(); pens.forEach((p, i) => b.grounded ? p.ski(b, skier.feet[i]) : p.lift()); } }
 
   // ---------------------------------------------------------------- laço
-  const bag = []; let frames = 0, slow = 0, lastT = 0, odd = false; // num aparelho lento a sombra é refeita um quadro sim, outro não
+  const bag = []; let frames = 0, slow = 0, lastT = 0, odd = false, calm = 0, cap = 1; // num aparelho lento a sombra é refeita um quadro sim, outro não
   if (phone) L.sun.shadow.mapSize.set(1536, 1536);
   function tick(dt) {
     time += dt; readInput(b); const live = state === 'play'; if (edgeT > 0) edgeT -= dt;
@@ -131,7 +131,8 @@
   }
   function loop(t) { requestAnimationFrame(loop); const raw = Math.min((t - lastT) / 1000, 0.25); lastT = t; if (window.__hold) return; const dt = Math.min(raw, 0.05); tick(dt); if (state === 'map') return; draw();
     // se o aparelho não acompanha, a imagem fica um pouco menor; se sobra, volta a crescer
-    if (state === 'play' && raw < 0.2) { frames++; slow += raw; if (frames >= 50) { const ms = slow / frames * 1000; if (ms > 23 && scale > 0.5) { scale = Math.max(scale * 0.86, 0.5); if (scale < 0.75 && treeR > 90) treeR = 90; size(); } else if (ms < 13 && scale < 1) { scale = Math.min(scale * 1.08, 1); size(); } frames = slow = 0; const light = scale < 0.7; renderer.shadowMap.autoUpdate = !light; } } if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = (odd = !odd); }
+    if (state === 'play' && raw < 0.2) { frames++; slow += raw; if (frames >= 50) { const ms = slow / frames * 1000; if (ms > 23 && scale > 0.5) { if (calm < 0) cap = Math.max(scale * 0.93, 0.5); calm = 0; scale = Math.max(scale * 0.86, 0.5); if (scale < 0.75 && treeR > 90) treeR = 90; size(); } else if (ms < 17.6 && scale < cap) { if (++calm > 4 || ms < 13) { scale = Math.min(scale * 1.08, cap); size(); calm = -3; } } else if (ms > 19) calm = 0; // cresceu e engasgou: aquele tamanho vira o teto
+       frames = slow = 0; const light = scale < 0.7; renderer.shadowMap.autoUpdate = !light; } } if (!renderer.shadowMap.autoUpdate) renderer.shadowMap.needsUpdate = (odd = !odd); }
   place(...spot(world.runs.find(r => r.id === 'crista'), 4)); cam(0.016); crowdReady = true; crowd.place(b, frustum()); texts(); show(); bar.style.width = '95%'; await wait(); camera.updateMatrixWorld(); try { await renderer.compileAsync?.(scene, camera); } catch { } tick(0.016); draw(); bar.style.width = '100%'; $('load').style.opacity = 0; setTimeout(() => $('load')?.remove(), 850); requestAnimationFrame(t => { lastT = t; loop(t); });
   window.__alva = { skier, bodies, world, place, tick, draw, terrain, renderer, camera, input, eye, get b() { return b; }, get state() { return state; }, set state(s) { state = s; show(); }, save, keys, crowd, scenery, spot, goTo };
 })();

@@ -28,11 +28,12 @@ const makeTracks = (world, L, renderer, phone) => {
   const pen = () => {
     const o = { on: false, x: 0, z: 0, a: 0, h: 0, lx: 0, lz: 0, rx: 0, rz: 0, k: [0, 0, 0, 0] };
     o.lift = () => { if (o.on) { const x = o.x + Math.sin(o.a) * 0.28, z = o.z + Math.cos(o.a) * 0.28; put(o.lx, o.lz, o.rx, o.rz, x, z, x, z, ...o.k); } o.on = false; }; // a ponta fecha em bico
-    o.to = (x, z, dir, half, smear, force, edge = 0, pair = 0, gap = 0.3) => { // dir: para onde o esqui anda; a fita fica atravessada a isso
-      if (o.on && Math.abs((x - o.x) * Math.cos(dir) - (z - o.z) * Math.sin(dir)) > 0.05 + 0.45 * Math.hypot(x - o.x, z - o.z)) o.lift(); // o pé pulou de lado: a marca acaba e começa outra
+    o.to = (x, z, dir, half, smear, force, edge = 0, pair = 0, gap = 0.3, loose = 0.45) => { // dir: para onde o esqui anda; a fita fica atravessada a isso
+      if (o.on && Math.abs((x - o.x) * Math.cos(dir) - (z - o.z) * Math.sin(dir)) > 0.05 + loose * Math.hypot(x - o.x, z - o.z)) o.lift(); // o pé pulou de lado: a marca acaba e começa outra
       const far = Math.hypot(x - o.x, z - o.z), bend = Math.abs(Math.atan2(Math.sin(dir - o.a), Math.cos(dir - o.a))); if (o.on && (far < 0.07 || far < gap && bend < 0.05 && Math.abs(half - o.h) < 0.03)) return; const nx = Math.cos(dir) * half, nz = -Math.sin(dir) * half, lx = x + nx, lz = z + nz, rx = x - nx, rz = z - nz;
       if (o.on && far < 4 && bend < 2) put(o.lx, o.lz, o.rx, o.rz, lx, lz, rx, rz, smear, force, edge, pair); else { const X = x - Math.sin(dir) * 0.28, Z = z - Math.cos(dir) * 0.28; put(X, Z, X, Z, lx, lz, rx, rz, smear, force, edge, pair); } o.k[0] = smear; o.k[1] = force; o.k[2] = edge; o.k[3] = pair; o.on = true; o.x = x; o.z = z; o.a = dir; o.h = half; o.lx = lx; o.lz = lz; o.rx = rx; o.rz = rz; };
-    o.ski = (b, f) => { if (!f.on || b.speed < 0.35) return o.lift(); const dir = Math.atan2(b.v.x, b.v.z), slip = Math.abs(Math.sin(f.yaw - dir)), half = 0.045 + 0.92 * Math.max(slip - 0.03, 0), smear = world.smooth(0.07, 0.24, half); o.to(f.x, f.z, dir, half, smear, Math.min(0.40 + 0.45 * b.powder + 0.26 * Math.abs(b.lean) + 0.2 * b.brake, 1), -Math.sign(b.lean)); };
+    o.ski = (b, f) => { if (!f.on || b.speed < 0.35) return o.lift(); const skate = b.push > 0.3 && !b.brake, dir = skate ? f.yaw : Math.atan2(b.v.x, b.v.z), slip = Math.abs(Math.sin(f.yaw - dir)), half = 0.045 + 0.92 * Math.max(slip - 0.03, 0), smear = world.smooth(0.07, 0.24, half); o.to(f.x, f.z, dir, half, smear, Math.min(0.40 + 0.45 * b.powder + 0.26 * Math.abs(b.lean) + 0.2 * b.brake, 1), -Math.sign(b.lean), 0, 0.3, skate ? 0.8 : 0.45); }; // patinando, cada esqui risca para onde aponta
+   
     o.plain = (b, i) => { if (!b.grounded || b.down || b.speed < 0.35) return o.lift(); const e = i ? -0.145 : 0.145; o.ski(b, { on: true, yaw: b.yaw, x: b.p.x + Math.cos(b.yaw) * e, z: b.p.z - Math.sin(b.yaw) * e }); };
     o.body = b => { if (!b.touch || b.speed < 0.6) return o.lift(); o.to(b.p.x, b.p.z, Math.atan2(b.v.x, b.v.z), 0.30 + 0.16 * Math.abs(Math.sin(b.down * 9)), 1, 0.9); };
     return o;

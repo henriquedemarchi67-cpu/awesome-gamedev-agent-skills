@@ -67,7 +67,7 @@ const Ski = (() => {
       // gravidade na encosta, atrito, ar e freio
       b.v.addScaledVector(t.set(0, -G, 0).addScaledVector(b.n, G * b.n.y), dt); const now = b.v.length(), drag = 0.0052 - 0.0021 * b.tuck + 0.0016 * b.powder; let slow = 0.3 + b.powder * (0.55 - 0.35 * clamp(now / 16, 0, 1)) + 0.16 * b.load + drag * now * now + b.brake * (7.5 + now * 0.16) + Math.min(b.skid, 8) * 0.26; if (now > 1e-4) b.v.multiplyScalar(Math.max(1 - slow * dt / now, 0));
       // patinada: um empurrão por perna; segurando acelerar ela vai mais longe e mais forte
-      const top = input.tuck ? 11.5 : 6.5, kick = 0.55 + 0.9 * Math.abs(Math.sin(b.stride)); if (now < top && !input.brake && !b.held) { b.v.addScaledVector(f, (input.tuck ? 5.4 * (1 - now / 13) : 2.6 - now * 0.36) * (1 + Math.max(f.y, 0) * 7) * kick * dt); b.push = Math.min(b.push + dt * 3, 1); } else b.push = Math.max(b.push - dt * 3, 0);
+      const top = input.tuck ? 11.5 : 8.5, kick = 0.55 + 0.9 * Math.abs(Math.sin(b.stride)); if (now < top && !input.brake && !b.held) { b.v.addScaledVector(f, (input.tuck ? 5.4 * (1 - now / 13) : 4.3 - now * 0.44) * (1 + Math.max(f.y, 0) * 7) * kick * dt); b.push = Math.min(b.push + dt * 3, 1); } else b.push = Math.max(b.push - dt * 3, 0);
       b.stride = b.push > 0 ? b.stride + dt * (3.6 + now * 0.16) : 0; if (input.tuck && now >= 9) b.v.addScaledVector(f, 1.5 * input.tuck * Math.max(1 - now / 36, 0) * (1 - Math.min(b.skid * 0.3, 1)) * dt);
       if (!b.held && b.charge > 0) { const pop = 2.3 + 2.5 * b.charge; b.v.addScaledVector(b.n, pop); const c = b.charge; b.charge = 0; b.events.push({ type: 'jump' }); launch(b, w, 1 + 0.38 * c); b.p.y += 0.05; }
       stance(b, q); b.q.slerp(q, Math.min(dt * 22, 1));
