@@ -22,7 +22,7 @@ const makeLight = (world, renderer) => {
 
   const shared = { uSlope: { value: slope }, uLook: { value: look }, uNoise: { value: noise }, uSize: { value: world.size }, uFocus: { value: new THREE.Vector3() }, uSkier: { value: new THREE.Vector3() }, uNear: { value: 150 }, uTime: { value: 0 } };
   // materiais prontos do three ganham a mesma neblina e a sombra que os morros fazem
-  const lit = (mat, { far = false, fade = false, sway = false } = {}) => {
+  const lit = (mat, { far = false, fade = false, sway = false, gate = false } = {}) => {
     mat.fog = false; mat.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, shared);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying float vCut; uniform vec3 uFocus, uSkier; uniform float uNear, uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -37,13 +37,13 @@ const makeLight = (world, renderer) => {
         #ifdef USE_INSTANCING
           ww = instanceMatrix * ww;
         #endif
-        vAt = (modelMatrix * ww).xyz; }`);
+        vAt = (modelMatrix * ww).xyz; ${gate ? 'vCut = 1.3 * (1.0 - smoothstep(9.0, 15.0, distance(vAt, cameraPosition)));' : ''} }`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vAt; varying float vCut; uniform sampler2D uLook; uniform float uSize;${SKY}`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         if (vCut > 0.0) { vec2 g = mod(floor(gl_FragCoord.xy), 4.0); float b = mod(g.x * 2.0 + g.y * 3.0 + mod(g.x + g.y, 2.0) * 5.0, 16.0) / 16.0; if (b < vCut * 0.82) discard; }`)
         .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight ); directLight.color *= smoothstep(0.3, 0.7, texture2D(uLook, vAt.xz / uSize).b);'))
         .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mist(gl_FragColor.rgb, cameraPosition, vAt);\n#include <tonemapping_fragment>');
     };
-    mat.customProgramCacheKey = () => `lit${far}${fade}${sway}`; return mat;
+    mat.customProgramCacheKey = () => `lit${far}${fade}${sway}${gate}`; return mat;
   };
 
   // ---------------------------------------------------------------- peças: junta formas coloridas numa malha só
