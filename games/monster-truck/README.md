@@ -50,8 +50,8 @@ Traçado, altitudes, relevo e foto do mapa vêm de dados reais. São do jogo: a 
 os tetos, os desabamentos, o trânsito, as pedras, as cascatas e os nomes. Os dois lagos congelados são inventados, sobre a estrada real.
 No deserto, as dunas são inventadas, e a estrada real teve as viradas suavizadas para cruzar o vento.
 
-Do lado da montanha não há parede na beira da pista: a encosta sobe numa curva (`BANK`, `bankH` e `bankU` em `road.js`, usados pelo desenho
-e pela colisão) e dá para subir, saltar nos ressaltos e voltar. Ela some perto dos buracos e de onde caem pedras.
+Do lado da montanha não há parede invisível: `rockFace`, em `road.js`, calcula o corte da pedra uma vez, a malha desenha esses pontos
+e a física usa os mesmos (`rockH` para o pé, onde a roda sobe, e `rockU` para a parte íngreme, onde ela bate).
 
 Areia e neve são pistas abertas (`open` em `settings.js`): não têm paredão nem abismo. Em todas as pistas, quem sai da
 estrada tem cinco segundos para voltar (`AWAY` em `game.js`); passou disso, conta uma queda e recomeça onde saiu. Quem cai

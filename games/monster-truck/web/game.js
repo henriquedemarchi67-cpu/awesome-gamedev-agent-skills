@@ -214,7 +214,7 @@
   // Passar perto do próximo ponto vale; passar direto por ele, não: o jogo manda voltar
   function checkpoints() {
     const C = Road.checks, c = C[run.ck + 1]; if (!c || lost) return; const g = here.u < 0 ? -1 : 1;
-    if (Math.abs(here.s - c.s) < 5 * M && Math.abs(here.u) < half(c.s, g) + Road.bankW(c.s, g) + (Road.open ? 26 : 6) * M) { run.ck++; if (run.missed) note('Checkpoint! Pode seguir', 1.6); run.missed = false; { const e = $('alt'); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); } tone(988, 0.09, 0, 'triangle', 0.16); tone(1319, 0.16, 0.07, 'triangle', 0.16); return; }
+    if (Math.abs(here.s - c.s) < 5 * M && Math.abs(here.u) < half(c.s, g) + (Road.open ? 26 : 6) * M) { run.ck++; if (run.missed) note('Checkpoint! Pode seguir', 1.6); run.missed = false; { const e = $('alt'); e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); } tone(988, 0.09, 0, 'triangle', 0.16); tone(1319, 0.16, 0.07, 'triangle', 0.16); return; }
     const was = run.missed; run.missed = here.s > c.s + 16 * M || (was && here.s > c.s + 5 * M); if (run.missed && !was) { note('Você pulou um checkpoint', 2.4); tone(330, 0.3, 0, 'square', 0.12); }
   }
   const DT = 1 / 60, drift = { p: 0, hold: 0 };
@@ -241,7 +241,7 @@
     const cliff = Road.climb(here.s, g) < -4 * M; drop = cliff && out > 1.5 * M && b.p.y < y - 6.5 * M ? drop + DT : 0;
     const fell = hole ? b.p.y < y - 7 * M : Road.open ? false : leap ? b.p.y < wasY - 6 * M : cliff && (b.p.y < y + low || (out > 9 * M && depth < -45 * M) || drop > 0.5);
     if (!lost && fell) { lost = { t: 0, y: b.p.y, cam: camera.position.clone() }; run.falls++; note(hole ? 'Faltou velocidade!' : 'Caiu!', 2); }
-    checkpoints(); if (!lost) outside(out - Road.bankW(here.s, g)); // a encosta da montanha também vale
+    checkpoints(); if (!lost) outside(Road.rocky(here.s, g) ? out - 3 * M : out); // encostar no pé da pedra não é sair da pista
     if (lost) { lost.t += DT; if (lost.t > 1.9) fade(true); if (lost.t > 2.25) respawn(lost.back); return; }
     flipped = up < 0.3 && b.v.length() < 25 ? flipped + DT : 0; if (flipped > 1.4) respawn();
     stuck = raw.throttle > 0.5 && !locked && b.v.length() < 2 ? stuck + DT : 0; if (stuck > 2.5) { note('Dê ré ou toque na seta para voltar ao checkpoint.', 3); stuck = 0; }
@@ -277,7 +277,7 @@
     if (lost) { camera.position.lerp(lost.cam.clone().add(V(0, 7, 0)), 1 - Math.exp(-3 * dt)); camera.lookAt(focus); return; } // a câmera fica na beira e vê a queda
     const b = me.b, v = b.v, speed = v.length(), dir = !b.grounded && speed > 15 ? v.clone() : V(0, 0, -1).applyQuaternion(b.q); dir.y = 0; if (dir.lengthSq() < 0.05) dir.copy(camLook); dir.normalize(); if (!camReady) { camLook.copy(dir); Fx.cut = true; } else camLook.lerp(dir, 1 - Math.exp(-4.6 * dt)).normalize();
     focus.y += 5; const far = (29 + speed * 0.05) * tune.camera, y = focus.y + 10 * tune.camera; camPos.set(focus.x - camLook.x * far, camReady ? camPos.y + (y - camPos.y) * (1 - Math.exp(-9 * dt)) : y, focus.z - camLook.z * far); camReady = true;
-    const q = locate(camPos.x, camPos.z), s = q.s, inn = Road.covered(s).k > 0.3, lo = Road.wallness(s, -1) > 0.5 || inn ? 3.5 - left(s) - Road.bankW(s, -1) : -1e9, hi = Road.wallness(s, 1) > 0.5 || inn ? right(s) + Road.bankW(s, 1) - 3.5 : 1e9; let cu = q.u; if (cu > hi || cu < lo) { cu = clamp(cu, lo, hi); const t = Road.point(s, cu); camPos.x = t.x; camPos.z = t.z; } camPos.y = Math.max(Math.min(camPos.y, Road.roofAt(s, cu) - 2.2), roadY(s) + 6); if (Math.abs(cu) > half(s, cu < 0 ? -1 : 1)) camPos.y = Math.max(camPos.y, physics.height(camPos.x, camPos.z) + 6); camera.position.copy(camPos); camera.lookAt(focus.clone().addScaledVector(camLook, 12));
+    const q = locate(camPos.x, camPos.z), s = q.s, inn = Road.covered(s).k > 0.3, lo = Road.wallness(s, -1) > 0.5 || inn ? 3.5 - left(s) : -1e9, hi = Road.wallness(s, 1) > 0.5 || inn ? right(s) - 3.5 : 1e9; let cu = q.u; if (cu > hi || cu < lo) { cu = clamp(cu, lo, hi); const t = Road.point(s, cu); camPos.x = t.x; camPos.z = t.z; } camPos.y = Math.max(Math.min(camPos.y, Road.roofAt(s, cu) - 2.2), roadY(s) + 6); if (Math.abs(cu) > half(s, cu < 0 ? -1 : 1)) camPos.y = Math.max(camPos.y, physics.height(camPos.x, camPos.z) + 6); camera.position.copy(camPos); camera.lookAt(focus.clone().addScaledVector(camLook, 12));
     if (!calm) { const t = performance.now() * 0.038; camera.translateX(Math.sin(t) * shake * 0.7); camera.translateY(Math.cos(t * 1.3) * shake * 0.7); } const fov = 62 + (camera.aspect < 1 ? 12 : 0) + (calm ? 0 : clamp(speed / 150, 0, 1) * 13 + (turboOn ? 6 : 0)); camera.fov += (fov - camera.fov) * Math.min(dt * 6, 1); camera.updateProjectionMatrix();
   }
   function drawFoes(alpha, dt) {

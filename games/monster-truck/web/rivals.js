@@ -69,7 +69,7 @@ const Rivals = (() => {
           for (const o of G.rolling()) if (o.state === 'roll' && Math.abs(o.p.y - r.b.p.y) < o.r + 5) { const c = P.circle(P.flat(r.b, P.BOX), o.p.x, o.p.z, o.r); if (c) { r.b.p.x += c.x * c.depth; r.b.p.z += c.z * c.depth; r.b.v.x += c.x * 14; r.b.v.z += c.z * 14; } }
           const h = locate(r.b.p.x, r.b.p.z), leap = Math.abs(h.s - r.s) > 25 * M;
           if (r.mode !== 'down') {
-            const y = level(leap ? r.s : h.s), g = h.u < 0 ? -1 : 1, out = Math.abs(h.u) - Road.half(h.s, g) - Road.bankW(h.s, g); r.tip = V(0, 1, 0).applyQuaternion(r.b.q).y < 0.25 && r.b.v.length() < 22 ? r.tip + dt : 0; r.out = out > (Road.open ? 6 : 1.5) * M ? r.out + dt : 0;
+            const y = level(leap ? r.s : h.s), g = h.u < 0 ? -1 : 1, out = Math.abs(h.u) - Road.half(h.s, g) - (Road.rocky(h.s, g) ? 3 * M : 0); r.tip = V(0, 1, 0).applyQuaternion(r.b.q).y < 0.25 && r.b.v.length() < 22 ? r.tip + dt : 0; r.out = out > (Road.open ? 6 : 1.5) * M ? r.out + dt : 0;
             if (!leap) { r.s = h.s; r.now = h.u; }
             if (leap || (Road.open ? r.out > 4 : r.b.p.y < y - 6.5 * M || (r.out > 0.6 && Road.climb(h.s, g) < -4 * M) || r.out > 3) || r.tip > 1.4 || r.stuck > 2 || !isFinite(r.b.p.x)) { r.stuck = 0; down(r); }
           }
